@@ -137,3 +137,8 @@ Asistanın katkısı ilgili commit'lerde `Co-Authored-By` satırıyla işaretlen
 ## 📌 Notlar
 
 Bu proje, yapay zeka API'lerinin gerçek dünya verisiyle (canlı fiyatlandırma) nasıl entegre edilebileceğini öğrenmek amacıyla geliştirilmiştir.
+
+## Ekip ve katkılar
+- Yusuf İhsan Erdinç: kodun geliştirilmesi, kalıpların uygulanması
+- Murat Mert Dağ: testlerin gözden geçirilmesi, belgeler, UML, kalıp haritası kontrolü
+
