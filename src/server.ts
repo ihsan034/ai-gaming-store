@@ -7,6 +7,7 @@ import { products } from './products';
 import { recommendLimiter, LIMITS } from './rateLimit';
 import {
     budgetLimit,
+    correctionLimit,
     readBudget,
     isImprovement,
     buildCorrectionPrompt,
@@ -501,10 +502,13 @@ app.post('/api/recommend-pc', recommendLimiter, async (
         // 2. AŞAMA: önerilen ürünler için gerçek fiyat ve toplam
         let system = await priceRecommendation(resultJson);
 
-        // Seçim katalog fiyatlarıyla yapıldı; canlı fiyatlar toplamı bütçenin dışına taşıdıysa tek bir düzeltme denenir
+        // Seçim katalog fiyatlarıyla yapıldı; canlı fiyatlar toplamı bütçeyi %10'dan fazla aştıysa tek bir düzeltme denenir.
+        // Küçük aşımlar olduğu gibi bırakılır: düzeltme sistemi gereğinden fazla ucuzlatıyordu.
         const budget = readBudget(resultJson.budget_tl);
-        if (budget !== null && BUDGET_CORRECTION_ENABLED && system.totalPrice > budgetLimit(budget)) {
+        if (budget !== null && BUDGET_CORRECTION_ENABLED && system.totalPrice > correctionLimit(budget)) {
             system = await tryBudgetCorrection(userPrompt, budget, system, systemInstruction) ?? system;
+        }
+        if (budget !== null) {
             if (system.totalPrice > budgetLimit(budget)) {
                 console.warn(`⚠️ Toplam ${system.totalPrice} TL, bütçe ${budget} TL'yi (tolerans payıyla ${budgetLimit(budget)} TL) aşıyor.`);
             }

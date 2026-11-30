@@ -16,6 +16,16 @@ export function budgetLimit(budget: number, tolerance: number = BUDGET_TOLERANCE
     return Math.round(budget * (1 + tolerance));
 }
 
+// Düzeltme yalnızca bütçe bu oranda (%10) aşılınca istenir. Küçük aşımlarda (ör. %4,6) düzeltme gereksiz ve
+// zararlıydı: gerçek denemede 62.762 TL'lik güçlü sistem 48.327 TL'lik zayıf bir sisteme düştü (bütçenin %19 altı).
+// 28.11 olayındaki aşım ise %60'tı; asıl onu aykırı fiyat koruması engeller, düzeltme yalnızca büyük aşımlar içindir.
+export const CORRECTION_THRESHOLD = 0.10;
+
+// Bu toplamın üstünde düzeltme istenir
+export function correctionLimit(budget: number): number {
+    return budgetLimit(budget, CORRECTION_THRESHOLD);
+}
+
 // Bütçe pozitif bir sayı değilse (null, yazı, 0...) bütçe kontrolü yapılmaz
 export function readBudget(value: unknown): number | null {
     const budget = Number(value);

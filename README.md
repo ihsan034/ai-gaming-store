@@ -55,7 +55,7 @@ Gemini kredisini korumak için öneri isteği sınırlandırılır. Varsayılanl
 | `LIMIT_PER_IP_PER_DAY` | 10 | Bir IP'nin günlük öneri isteği |
 | `DAILY_RECOMMEND_LIMIT` | 30 | Tüm kullanıcılar için günlük toplam öneri isteği |
 | `MAX_PROMPT_LENGTH` | 500 | Mesajın en fazla karakter sayısı |
-| `BUDGET_CORRECTION` | on | `off` yapılırsa toplam bütçe + %3'ü aşınca yapay zekâdan düzeltme istenmez. Düzeltme ek bir Gemini çağrısıdır (maliyet), yalnızca bütçe aşılınca ve en fazla bir kez yapılır |
+| `BUDGET_CORRECTION` | on | `off` yapılırsa toplam bütçeyi %10'dan fazla aşınca yapay zekâdan düzeltme istenmez. Düzeltme ek bir Gemini çağrısıdır (maliyet), yalnızca bütçe aşılınca ve en fazla bir kez yapılır |
 
 > **Canlı sitedeki (Render) güncel ayarlar** (23.11.2026): `LIMIT_PER_IP_PER_MINUTE=6`, `LIMIT_PER_IP_PER_DAY=20`, `DAILY_RECOMMEND_LIMIT=80`. `MAX_PROMPT_LENGTH` tanımlı değildir, varsayılan 500 geçerlidir. Yukarıdaki tablo, ortam değişkeni verilmediğinde kodun kullandığı varsayılanlardır.
 

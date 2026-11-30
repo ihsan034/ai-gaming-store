@@ -4,6 +4,8 @@ import { products } from '../src/products';
 import type { Product } from '../src/types';
 import {
     BUDGET_TOLERANCE,
+    CORRECTION_THRESHOLD,
+    correctionLimit,
     MIN_VERIFYING_STORES,
     OUTLIER_PRICE_RATIO,
     budgetLimit,
@@ -34,6 +36,14 @@ test('budgetLimit: bütçe artı %3 tolerans TL\'ye yuvarlanır', () => {
     assert.equal(budgetLimit(60_000), 61_800);
     assert.equal(budgetLimit(60_000, 0), 60_000);
     assert.equal(budgetLimit(33_333, 0.015), 33_833);
+});
+
+test('correctionLimit: düzeltme yalnızca bütçenin %10 üstünde istenir', () => {
+    assert.equal(CORRECTION_THRESHOLD, 0.10);
+    assert.equal(correctionLimit(60_000), 66_000);
+    // 62.762 TL (gerçek deneme) düzeltme gerektirmez, 97.800 TL (28.11 olayı) gerektirir
+    assert.ok(62_762 <= correctionLimit(60_000));
+    assert.ok(97_800 > correctionLimit(60_000));
 });
 
 test('readBudget: yalnızca pozitif sayı bütçe sayılır', () => {
