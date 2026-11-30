@@ -39,4 +39,5 @@ export interface AiRecommendation {
     recommended_product_ids?: unknown;
     total_price?: unknown;
     ai_explanation?: unknown;
+    budget_tl?: unknown;
 }

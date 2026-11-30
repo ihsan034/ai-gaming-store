@@ -5,6 +5,17 @@ import { GoogleGenAI, GenerateContentParameters, GenerateContentResponse, Thinki
 
 import { products } from './products';
 import { recommendLimiter, LIMITS } from './rateLimit';
+import {
+    budgetLimit,
+    readBudget,
+    isImprovement,
+    buildCorrectionPrompt,
+    isOutlierPrice,
+    isVerifiedPrice,
+    readStoreCount,
+    buildVerificationPrompt,
+    type SuspiciousPrice
+} from './budget';
 import type {
     Product,
     LivePrices,
@@ -28,6 +39,8 @@ const GEMINI_MODEL = 'gemini-3.8-flash';
 // Fiyat araması basit bir "bul ve yaz" işi: LOW ile ~10 sn, varsayılanla ~18 sn (ölçüm 26.10.2026).
 // Öneri çağrısında düşünme kısılmaz: LOW'da 4 sistemin 4'ü bütçeyi aştı, varsayılanda hepsi doğruydu.
 const PRICE_SEARCH_THINKING = ThinkingLevel.LOW;
+// BUDGET_CORRECTION=off: toplam bütçe + %3'ü aşınca yapay zekâdan düzeltme istenmez (ek bir Gemini çağrısı olduğu için kapatılabilir)
+const BUDGET_CORRECTION_ENABLED = (process.env.BUDGET_CORRECTION ?? 'on').toLowerCase() !== 'off';
 
 // Yapay zekâya sadece piyasada bulunan ürünler gösterilir (stok 0 = artık satılmıyor)
 const availableProducts = products.filter(p => p.stock > 0);
@@ -87,8 +100,9 @@ async function callGeminiWithRetry(requestOptions: GenerateContentParameters, ma
 // SADECE ÖNERİLEN ÜRÜNLERİN GERÇEK FİYATINI ÇEKEN FONKSİYON
 // ============================================================
 // Canlı fiyat katalog fiyatının yarısından düşükse reddedilir (taksit tutarı, ikinci el ilan).
-// Üst sınır yok: katalog eski ve SSD/RAM fiyatları katlandı (ör. 32GB DDR5 katalogda 4.100 TL,
-// Akakçe'de 36.000 TL); yanlış fiyatlara karşı asıl koruma kaynağın arama sonucu olması.
+// Kesin bir üst sınır yok: RAM/SSD fiyatları gerçekten katlandı (ör. 32GB DDR5 katalogda 4.100 TL,
+// Akakçe'de 36.000 TL). Yanlış fiyatlara karşı asıl koruma kaynağın arama sonucu olmasıdır.
+// Katalogun 3 katından pahalı fiyat ise ayrıca doğrulanır (bkz. budget.ts, verifyOutliers).
 const MIN_PRICE_RATIO = 0.5;
 
 // Bulunan fiyat 24 saat önbellekte tutulur; aynı ürünün fiyatı her istekte zıplamaz
@@ -135,6 +149,66 @@ function readPriceEntry(entry: unknown): { price: number; source?: string } | nu
     return Number.isFinite(price) && price > 0 ? { price } : null;
 }
 
+// Gemini'nin arama aracıyla gerçekten ziyaret ettiği adresler (fiyat kaynağı doğrulaması bunları kullanır)
+function groundingUrisOf(response: GenerateContentResponse): Set<string> {
+    const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
+    return new Set(
+        chunks
+            .map(chunk => chunk.web?.uri)
+            .filter((uri): uri is string => typeof uri === 'string')
+    );
+}
+
+// Katalogdan çok pahalı çıkan (aykırı) fiyatları tek bir ek aramayla doğrular. Fiyat ya katalogun
+// OUTLIER_PRICE_RATIO katına inmişse ya da en az MIN_VERIFYING_STORES farklı mağazada görünüyorsa kabul edilir;
+// aksi halde (tek mağaza, cevap yok, arama hatası) fiyat önbelleğe yazılmaz ve katalog fiyatı kullanılır.
+async function verifyOutliers(suspicious: SuspiciousPrice[], prices: LivePrices, now: number): Promise<void> {
+    try {
+        console.log(`🔎 ${suspicious.length} şüpheli fiyat için doğrulama araması...`);
+        const response = await callGeminiWithRetry({
+            model: GEMINI_MODEL,
+            contents: buildVerificationPrompt(suspicious),
+            config: {
+                tools: [{ googleSearch: {} }],
+                thinkingConfig: { thinkingLevel: PRICE_SEARCH_THINKING }
+            }
+        });
+
+        const groundingUris = groundingUrisOf(response);
+        const parsed = extractJsonObject(response.text || "") ?? {};
+
+        for (const { product: p, firstPrice } of suspicious) {
+            const raw = parsed[`ID${p.id}`];
+            const entry = readPriceEntry(raw);
+            const label = `ID${p.id} ${p.brand} ${p.model}`;
+
+            if (!entry || !isSearchSource(entry.source, groundingUris)) {
+                console.log(`   ❌ ${label}: ${firstPrice} TL doğrulanamadı, katalog fiyatı kullanılacak`);
+                continue;
+            }
+
+            const price = Math.round(entry.price);
+            const stores = readStoreCount(raw);
+
+            if (price / p.price < MIN_PRICE_RATIO) {
+                console.log(`   ❌ ${label}: doğrulama fiyatı ${price} TL reddedildi (katalog ${p.price} TL)`);
+                continue;
+            }
+
+            if (!isVerifiedPrice(price, stores, p.price)) {
+                console.log(`   ❌ ${label}: ${price} TL yalnızca ${stores} mağazada görünüyor, aykırı fiyat sayıldı; katalog fiyatı kullanılacak`);
+                continue;
+            }
+
+            prices[`ID${p.id}`] = price;
+            priceCache.set(p.id, { price, source: entry.source, expiresAt: now + PRICE_CACHE_TTL_MS });
+            console.log(`   ✅ ${label}: ${price} TL doğrulandı (${stores} mağaza), kaynak: ${entry.source ?? "yok"}`);
+        }
+    } catch (err) {
+        console.warn("⚠️ Fiyat doğrulaması başarısız, katalog fiyatları kullanılacak:", getErrorMessage(err));
+    }
+}
+
 // Bir grup ürünün fiyatını tek bir Gemini isteğiyle arar; kabul edilen fiyatları `prices`'a ve
 // önbelleğe yazar, fiyatı bulunamayan veya reddedilen ürünleri döndürür.
 async function searchPricesOnce(toSearch: Product[], prices: LivePrices, now: number): Promise<Product[]> {
@@ -143,6 +217,7 @@ async function searchPricesOnce(toSearch: Product[], prices: LivePrices, now: nu
         .join('\n');
 
     const missing: Product[] = [];
+    const suspicious: SuspiciousPrice[] = [];
 
     try {
         const response = await callGeminiWithRetry({
@@ -165,12 +240,7 @@ Sadece şu JSON formatında yanıt ver, başka hiçbir şey yazma:
             }
         });
 
-        const grounding = response.candidates?.[0]?.groundingMetadata;
-        const groundingUris = new Set(
-            (grounding?.groundingChunks ?? [])
-                .map(chunk => chunk.web?.uri)
-                .filter((uri): uri is string => typeof uri === 'string')
-        );
+        const groundingUris = groundingUrisOf(response);
         const parsed = extractJsonObject(response.text || "");
 
         if (!parsed) {
@@ -203,10 +273,21 @@ Sadece şu JSON formatında yanıt ver, başka hiçbir şey yazma:
                 return;
             }
 
+            // Katalogdan çok pahalı fiyat hemen kabul edilmez; ayrıca doğrulanır
+            if (isOutlierPrice(price, p.price)) {
+                console.log(`   ⚠️ ${label}: ${price} TL şüpheli (katalog ${p.price} TL), doğrulanacak`);
+                suspicious.push({ product: p, firstPrice: price });
+                return;
+            }
+
             prices[`ID${p.id}`] = price;
             priceCache.set(p.id, { price, source: entry.source, expiresAt: now + PRICE_CACHE_TTL_MS });
             console.log(`   ✅ ${label}: ${price} TL, kaynak: ${entry.source ?? "yok"}`);
         });
+
+        // Doğrulanamayan şüpheli fiyatlar `missing`'e girmez: aynı fiyat tekrar gelir, ikinci deneme boşa gider.
+        // Fiyatsız kalırlar ve katalog fiyatıyla hesaplanırlar.
+        if (suspicious.length > 0) await verifyOutliers(suspicious, prices, now);
 
         return missing;
     } catch (err) {
@@ -243,9 +324,101 @@ async function fetchRealPricesForProducts(selectedProducts: Product[]): Promise<
         missing = await searchPricesOnce(missing, prices, now);
     }
 
-    const found = toSearch.length - missing.length;
-    console.log(`✅ Fiyat araması bitti: ${found}/${toSearch.length} canlı fiyat, ${missing.length} ürün katalog fiyatında.`);
+    const found = toSearch.filter(p => prices[`ID${p.id}`] !== undefined).length;
+    console.log(`✅ Fiyat araması bitti: ${found}/${toSearch.length} canlı fiyat, ${toSearch.length - found} ürün katalog fiyatında.`);
     return prices;
+}
+
+// ============================================================
+// ÖNERİNİN FİYATLANIP SİSTEME DÖNÜŞTÜRÜLMESİ VE BÜTÇE DÜZELTMESİ
+// ============================================================
+interface PricedRecommendation {
+    products: Product[];
+    totalPrice: number;
+    priceOverrides: Record<number, number>;
+    explanation: string;
+}
+
+// Gemini'nin önerdiği ID'leri kataloğa göre doğrular, sadece bu ürünlerin gerçek fiyatını arar ve toplamı hesaplar
+async function priceRecommendation(result: AiRecommendation): Promise<PricedRecommendation> {
+    const recommendedIds: unknown[] = Array.isArray(result.recommended_product_ids)
+        ? result.recommended_product_ids
+        : [];
+    const explanation = typeof result.ai_explanation === 'string' && result.ai_explanation
+        ? result.ai_explanation
+        : "Sisteminiz başarıyla oluşturuldu.";
+
+    // Ürün ID'lerini veritabanına göre doğrula
+    const products: Product[] = [];
+    recommendedIds.forEach(id => {
+        const product = availableProducts.find(p => p.id === Number(id));
+        if (product) {
+            // Aynı ürün iki kez önerilirse toplam fiyata iki kez yazılmasın
+            if (!products.includes(product)) products.push(product);
+        } else {
+            console.warn(`⚠️ Geçersiz ürün ID'si önerildi: ${id}`);
+        }
+    });
+
+    // 2. AŞAMA: Sadece önerilen ürünler için gerçek fiyat ara
+    const realPrices = await fetchRealPricesForProducts(products);
+
+    // Gerçek fiyatlarla toplam fiyatı ve override map'i oluştur
+    let totalPrice = 0;
+    const priceOverrides: Record<number, number> = {};
+
+    products.forEach(p => {
+        const realPrice = realPrices[`ID${p.id}`] || p.price;
+        totalPrice += realPrice;
+        priceOverrides[p.id] = realPrice;
+    });
+
+    return { products, totalPrice, priceOverrides, explanation };
+}
+
+// Toplam bütçe + tolerans payını aşınca Gemini'ye güncel fiyatları gösterip sistemi yeniden düzenletir (yalnızca bir kez).
+// Düzeltme daha kötüyse (daha pahalı ya da kategori eksik) ya da başarısız olursa null döner, ilk öneri korunur.
+async function tryBudgetCorrection(
+    userPrompt: string,
+    budget: number,
+    first: PricedRecommendation,
+    systemInstruction: string
+): Promise<PricedRecommendation | null> {
+    try {
+        console.log(`🔧 Toplam ${first.totalPrice} TL, bütçe ${budget} TL: yapay zekâdan düzeltme isteniyor...`);
+        const response = await callGeminiWithRetry({
+            model: GEMINI_MODEL,
+            contents: buildCorrectionPrompt({
+                userPrompt,
+                budget,
+                total: first.totalPrice,
+                parts: first.products,
+                prices: first.priceOverrides
+            }),
+            config: { systemInstruction, responseMimeType: "application/json" }
+        });
+
+        let text = response.text?.trim() || "";
+        if (text.startsWith("```")) text = text.replace(/^```json\s*/i, "").replace(/```$/, "").trim();
+        const parsed: unknown = JSON.parse(text);
+        if (!parsed || typeof parsed !== 'object') throw new Error("Düzeltme yanıtı nesne değil");
+
+        const corrected = await priceRecommendation(parsed as AiRecommendation);
+        const better = isImprovement(
+            { parts: first.products, total: first.totalPrice },
+            { parts: corrected.products, total: corrected.totalPrice }
+        );
+
+        if (!better) {
+            console.log(`🔧 Düzeltme işe yaramadı (${corrected.totalPrice} TL), ilk öneri korunuyor.`);
+            return null;
+        }
+        console.log(`🔧 Düzeltme uygulandı: ${first.totalPrice} TL → ${corrected.totalPrice} TL`);
+        return corrected;
+    } catch (error) {
+        console.warn("⚠️ Bütçe düzeltmesi başarısız, ilk öneri korunuyor:", getErrorMessage(error));
+        return null;
+    }
 }
 
 // ============================================================
@@ -288,11 +461,13 @@ app.post('/api/recommend-pc', recommendLimiter, async (
         5. Soğutucu işlemcinin gücüne uygun olmalıdır: 65W işlemciye herhangi bir soğutucu; 105W-120W işlemciye en az "Hava - tek kule"; 125W işlemciye (i5-14600K, i7-14700K) "Hava - çift kule" veya sıvı; i9-14900K'ya sıvı soğutucu (tercihen 360mm).
         6. Güç kaynağının gücü, ekran kartının power_recommendation değerinden düşük olmamalıdır.
         7. Isınma endişesi varsa açıklamada belirt.
+        8. Kullanıcı bir bütçe belirttiyse budget_tl alanına bunu TL cinsinden tek bir sayı olarak yaz (ör. "40 bin" → 40000); bütçe belirtmediyse null yaz.
 
         YANIT FORMATI (sadece JSON, markdown yok):
         {
           "recommended_product_ids": [1, 11, 22, 32, 41, 51, 57, 61],
           "total_price": 22400,
+          "budget_tl": 25000,
           "ai_explanation": "Kullanıcıya sistemin neden seçildiğini açıklayan kısa ve profesyonel bir Türkçe mesaj."
         }`;
 
@@ -323,43 +498,23 @@ app.post('/api/recommend-pc', recommendLimiter, async (
             return res.status(500).json({ error: "Geçersiz yanıt formatı alındı." });
         }
 
-        const recommendedIds: unknown[] = Array.isArray(resultJson.recommended_product_ids)
-            ? resultJson.recommended_product_ids
-            : [];
-        const aiExplanation = typeof resultJson.ai_explanation === 'string' && resultJson.ai_explanation
-            ? resultJson.ai_explanation
-            : "Sisteminiz başarıyla oluşturuldu.";
+        // 2. AŞAMA: önerilen ürünler için gerçek fiyat ve toplam
+        let system = await priceRecommendation(resultJson);
 
-        // Ürün ID'lerini veritabanına göre doğrula
-        const selectedProducts: Product[] = [];
-        recommendedIds.forEach(id => {
-            const product = availableProducts.find(p => p.id === Number(id));
-            if (product) {
-                // Aynı ürün iki kez önerilirse toplam fiyata iki kez yazılmasın
-                if (!selectedProducts.includes(product)) selectedProducts.push(product);
-            } else {
-                console.warn(`⚠️ Geçersiz ürün ID'si önerildi: ${id}`);
+        // Seçim katalog fiyatlarıyla yapıldı; canlı fiyatlar toplamı bütçenin dışına taşıdıysa tek bir düzeltme denenir
+        const budget = readBudget(resultJson.budget_tl);
+        if (budget !== null && BUDGET_CORRECTION_ENABLED && system.totalPrice > budgetLimit(budget)) {
+            system = await tryBudgetCorrection(userPrompt, budget, system, systemInstruction) ?? system;
+            if (system.totalPrice > budgetLimit(budget)) {
+                console.warn(`⚠️ Toplam ${system.totalPrice} TL, bütçe ${budget} TL'yi (tolerans payıyla ${budgetLimit(budget)} TL) aşıyor.`);
             }
-        });
-
-        // 2. AŞAMA: Sadece önerilen ürünler için gerçek fiyat ara
-        const realPrices = await fetchRealPricesForProducts(selectedProducts);
-
-        // Gerçek fiyatlarla toplam fiyatı ve override map'i oluştur
-        let calculatedTotalPrice = 0;
-        const priceOverrides: Record<number, number> = {};
-
-        selectedProducts.forEach(p => {
-            const realPrice = realPrices[`ID${p.id}`] || p.price;
-            calculatedTotalPrice += realPrice;
-            priceOverrides[p.id] = realPrice;
-        });
+        }
 
         return res.json({
-            recommended_product_ids: selectedProducts.map(p => p.id),
-            total_price: calculatedTotalPrice,
-            ai_explanation: aiExplanation,
-            price_overrides: priceOverrides
+            recommended_product_ids: system.products.map(p => p.id),
+            total_price: system.totalPrice,
+            ai_explanation: system.explanation,
+            price_overrides: system.priceOverrides
         });
 
     } catch (error) {

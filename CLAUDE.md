@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - `npm run dev` runs the server with `tsx watch` (port 5000, override with `PORT`).
 - `npm run build` compiles `src/` to `dist/` with `tsc`; `npm start` runs `dist/server.js`.
-- `npm run typecheck` is the only automated check. There are no tests; `npm test` is the npm placeholder and always fails.
+- `npm run typecheck` checks `src/`. `npm test` is still the npm placeholder and always fails; the only tests are for the pure budget/outlier helpers in `src/budget.ts`: `npx tsx --test test/budget.test.ts`.
 - `GEMINI_API_KEY` must be in `.env`, otherwise the server exits on startup.
 - The frontend (`public/`) is plain HTML/CSS/JS with no build step; Express serves it statically.
 
@@ -17,8 +17,9 @@ Real Gemini calls cost money (about 4 TL per recommendation). To test the endpoi
 One Express app in `src/server.ts` serves `public/` plus two routes: `GET /api/products` and `POST /api/recommend-pc`. There is no database; the catalog (`src/products.ts`) and the price cache live in memory.
 
 `/api/recommend-pc` is a two-stage Gemini flow:
-1. **Selection:** the compacted catalog (without `stock`) plus the rules in the system prompt go to Gemini, which returns product IDs as JSON. IDs not in the catalog are dropped and duplicates collapsed. Products with `stock: 0` are hidden from the model.
-2. **Live prices:** only the chosen products are searched with Google Search grounding. A price is accepted only if its source is a real grounding result (`isSearchSource`) and is at least `MIN_PRICE_RATIO` (0.5) of the catalog price. There is deliberately **no upper bound**, because real memory and SSD prices rose several times over the catalog values. Accepted prices are cached for 24 hours. Rejected or missing ones get one retry, then fall back to the catalog price. The response total is computed on the server from these prices, never taken from the model.
+1. **Selection:** the compacted catalog (without `stock`) plus the rules in the system prompt go to Gemini, which returns product IDs and `budget_tl` as JSON. IDs not in the catalog are dropped and duplicates collapsed. Products with `stock: 0` are hidden from the model.
+2. **Live prices:** only the chosen products are searched with Google Search grounding. A price is accepted only if its source is a real grounding result (`isSearchSource`) and is at least `MIN_PRICE_RATIO` (0.5) of the catalog price. There is deliberately no fixed upper bound, because real memory and SSD prices rose several times over the catalog values. Instead, a price above `OUTLIER_PRICE_RATIO` (3×) the catalog price goes through one verification search (`verifyOutliers`) and is accepted only if at least `MIN_VERIFYING_STORES` (2) different stores list a similar price; otherwise the catalog price is used and nothing is cached. This exists because on 28.11.2026 one seller's 42,583 TL listing (the kit was ~6,700 TL) pushed a 60,000 TL request to ~96,000 TL; it was a real listing, not a model mistake. Accepted prices are cached for 24 hours. Rejected or missing ones get one retry, then fall back to the catalog price. The response total is computed on the server from these prices, never taken from the model.
+3. **Budget correction:** if the total exceeds `budget_tl` plus `BUDGET_TOLERANCE` (3%, `src/budget.ts`), `tryBudgetCorrection` asks Gemini once to rearrange the system using the live prices, and keeps the result only if it is cheaper and drops no category (`isImprovement`); otherwise the first answer is returned and a warning is logged. The response has no `warnings` field. `BUDGET_CORRECTION=off` disables this extra Gemini call.
 
 Things that span files and are easy to break:
 - **Thinking level:** `ThinkingLevel.LOW` is used only for the price search. On the recommendation call it caused budget overruns, so that call keeps the default.
