@@ -6,6 +6,8 @@ import {
     BUDGET_TOLERANCE,
     CORRECTION_THRESHOLD,
     correctionLimit,
+    describeForPriceSearch,
+    EXACT_MATCH_RULE,
     MIN_VERIFYING_STORES,
     OUTLIER_PRICE_RATIO,
     budgetLimit,
@@ -74,6 +76,21 @@ test('isImprovement: kategori eksilten (ucuz ama eksik) düzeltme reddedilir', (
 
     assert.equal(isImprovement(first, { parts: parts(withoutPsu), total: total(withoutPsu) }), false);
     assert.equal(isImprovement(first, { parts: [], total: 0 }), false);
+});
+
+test('describeForPriceSearch: RAM adında DDR türü yoksa eklenir, varsa tekrarlanmaz, diğer kategoriler değişmez', () => {
+    assert.equal(describeForPriceSearch(byId(32)), 'Corsair 16GB (2x8) Vengeance 3200MHz DDR4');
+    assert.equal(describeForPriceSearch(byId(33)), 'Kingston 16GB Fury Beast 3600MHz DDR4'); // adında zaten var
+    assert.equal(describeForPriceSearch(byId(38)), 'Corsair 32GB (2x16) Vengeance 5200MHz DDR5');
+    assert.equal(describeForPriceSearch(byId(1)), 'AMD Ryzen 5 5600');
+});
+
+test('Fiyat arama istemleri DDR türünü ve birebir eşleşme kuralını içerir', () => {
+    const prompt = buildVerificationPrompt([{ product: byId(32), firstPrice: 24_160 }]);
+
+    assert.match(prompt, /ID32: Corsair 16GB \(2x8\) Vengeance 3200MHz DDR4 /);
+    assert.ok(prompt.includes(EXACT_MATCH_RULE));
+    assert.match(EXACT_MATCH_RULE, /DDR4 ile DDR5/);
 });
 
 test('isOutlierPrice: katalogun tam 3 katına kadar normal, üstü şüpheli', () => {

@@ -8,6 +8,8 @@ import { recommendLimiter, LIMITS } from './rateLimit';
 import {
     budgetLimit,
     correctionLimit,
+    describeForPriceSearch,
+    EXACT_MATCH_RULE,
     readBudget,
     isImprovement,
     buildCorrectionPrompt,
@@ -214,7 +216,7 @@ async function verifyOutliers(suspicious: SuspiciousPrice[], prices: LivePrices,
 // önbelleğe yazar, fiyatı bulunamayan veya reddedilen ürünleri döndürür.
 async function searchPricesOnce(toSearch: Product[], prices: LivePrices, now: number): Promise<Product[]> {
     const productList = toSearch
-        .map(p => `ID${p.id}: ${p.brand} ${p.model}`)
+        .map(p => `ID${p.id}: ${describeForPriceSearch(p)}`)
         .join('\n');
 
     const missing: Product[] = [];
@@ -229,6 +231,7 @@ ${productList}
 
 Kurallar:
 - Fiyat, ürünün tek seferde ödenen TL fiyatı olmalı; taksit tutarı, ikinci el veya farklı model fiyatı kullanma.
+- ${EXACT_MATCH_RULE}
 - Her fiyat için o fiyatı gördüğün Google arama sonucunun bağlantısını "source" alanına olduğu gibi kopyala; adres uydurma veya kendin yazma.
 - Fiyatı bu aramada gördüğün sonuçlardan al, kendi bilgine dayanarak fiyat yazma.
 - Güvenilir bir fiyat bulamadığın ürün için null yaz.
