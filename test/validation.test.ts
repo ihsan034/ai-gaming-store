@@ -4,7 +4,7 @@ import { SocketMatchRule } from '../src/validation/SocketMatchRule';
 import { MemoryTypeRule } from '../src/validation/MemoryTypeRule';
 import { PsuWattageRule } from '../src/validation/PsuWattageRule';
 import { CoolerRule } from '../src/validation/CoolerRule';
-import { BudgetRule } from '../src/validation/BudgetRule';
+import { BudgetRule, BUDGET_RULE_NAME, BUDGET_TOLERANCE, budgetLimit, correctionLimit } from '../src/validation/BudgetRule';
 import { createValidationChain } from '../src/validation/createValidationChain';
 import { CompatibilityRule, type ValidationContext, type Violation } from '../src/validation/CompatibilityRule';
 import type { PCBuild } from '../src/builder/PCBuild';
@@ -67,14 +67,55 @@ test('CoolerRule: i9-14900K yalnızca sıvı soğutucuyla yeterlidir', () => {
     assert.deepEqual(rules(new CoolerRule(), [10, 65]), []);
 });
 
-test('BudgetRule: toplam bütçeyi aşıyorsa ihlal bildirir, eşitlik ve bütçesizlik sorun değildir', () => {
+test('BudgetRule: toplam bütçenin %3 tolerans payını da aşıyorsa ihlal bildirir', () => {
     const build = makeBuild(GOOD_SYSTEM_IDS);
     const total = build.totalPrice;
     const rule = new BudgetRule();
 
-    assert.equal(rule.validate(build, { budget: total - 1 }).length, 1);
+    // Bütçeye eşit ve bütçe + %3 sınırı içinde: sorun yok
     assert.equal(rule.validate(build, { budget: total }).length, 0);
+    assert.equal(rule.validate(build, { budget: Math.ceil(total / (1 + BUDGET_TOLERANCE)) }).length, 0);
+    // Sınırın biraz ötesi: ihlal
+    assert.equal(rule.validate(build, { budget: Math.floor(total / (1 + BUDGET_TOLERANCE)) - 5 }).length, 1);
+    // Bütçe belirtilmediyse denetlenmez
     assert.equal(rule.validate(build, { budget: null }).length, 0);
+});
+
+test('BudgetRule: tolerans sıfırsa bütçeyi bir lira aşmak bile ihlaldir', () => {
+    const build = makeBuild(GOOD_SYSTEM_IDS);
+    const rule = new BudgetRule(0);
+
+    assert.equal(rule.validate(build, { budget: build.totalPrice - 1 }).length, 1);
+    assert.equal(rule.validate(build, { budget: build.totalPrice }).length, 0);
+});
+
+test('BudgetRule: geçersiz tolerans (negatif, sayı değil) kabul edilmez', () => {
+    assert.throws(() => new BudgetRule(-0.01), RangeError);
+    assert.throws(() => new BudgetRule(Number.NaN), RangeError);
+});
+
+test('budgetLimit ve correctionLimit: bütçe artı oran TL\'ye yuvarlanır', () => {
+    assert.equal(BUDGET_TOLERANCE, 0.03);
+    assert.equal(budgetLimit(60_000), 61_800);
+    assert.equal(budgetLimit(60_000, 0), 60_000);
+    assert.equal(budgetLimit(33_333, 0.015), 33_833);
+    assert.equal(correctionLimit(60_000), 66_000);
+});
+
+test('Düzeltme eşiği: %4,6 aşım düzeltme gerektirmez, %60 aşım gerektirir', () => {
+    // Gerçek deneme: 60.000 TL bütçeye 62.762 TL küçük bir aşımdı ve "düzeltmek" sistemi zayıflattı
+    assert.ok(62_762 <= correctionLimit(60_000));
+    // 28.11.2026 olayı: aynı bütçeye ~97.800 TL
+    assert.ok(97_800 > correctionLimit(60_000));
+});
+
+test('BudgetRule: uyarı mesajı toplamı, bütçeyi ve tolerans sınırını söyler', () => {
+    const [violation] = new BudgetRule().validate(makeBuild(GOOD_SYSTEM_IDS, { 32: 42_583 }), { budget: 60_000 });
+
+    assert.equal(violation?.rule, BUDGET_RULE_NAME);
+    assert.match(violation?.message ?? '', /60\.000 TL/);
+    assert.match(violation?.message ?? '', /%3 tolerans/);
+    assert.match(violation?.message ?? '', /61\.800 TL/);
 });
 
 test('BudgetRule: canlı fiyatla hesaplanan toplam kullanılır', () => {
@@ -82,6 +123,14 @@ test('BudgetRule: canlı fiyatla hesaplanan toplam kullanılır', () => {
     const expensive = makeBuild(GOOD_SYSTEM_IDS, { 1: 99_999 });
 
     assert.equal(new BudgetRule().validate(expensive, { budget: cheapBudget }).length, 1);
+});
+
+test('Zincir: bütçe toleransı zincir kurulurken değiştirilebilir', () => {
+    const build = makeBuild(GOOD_SYSTEM_IDS);
+    const slightlyOver = Math.floor(build.totalPrice / 1.02); // toplam bütçenin yaklaşık %2 üstünde
+
+    assert.deepEqual(createValidationChain(0.03).validate(build, { budget: slightlyOver }), []);
+    assert.equal(createValidationChain(0.01).validate(build, { budget: slightlyOver }).length, 1);
 });
 
 test('Zincir: uyumlu bir sistemde hiçbir uyarı çıkmaz', () => {
