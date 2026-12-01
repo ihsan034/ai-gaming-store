@@ -53,7 +53,7 @@ export const products: Product[] = [
 
     // --- BELLEKLER (RAM) - 10 ADET ---
     { id: 31, category: "RAM", brand: "Kingston", model: "8GB Fury Beast 3200MHz DDR4", price: 3607, stock: 25, specs: { ram_type: "DDR4" } },
-    { id: 32, category: "RAM", brand: "Corsair", model: "16GB (2x8) Vengeance 3200MHz", price: 6649, stock: 40, specs: { ram_type: "DDR4" } },
+    { id: 32, category: "RAM", brand: "Kingston", model: "16GB (2x8) Fury Beast 3200MHz DDR4", price: 7199, stock: 40, specs: { ram_type: "DDR4" } },
     { id: 33, category: "RAM", brand: "Kingston", model: "16GB Fury Beast 3600MHz DDR4", price: 7399, stock: 25, specs: { ram_type: "DDR4" } },
     { id: 34, category: "RAM", brand: "XPG", model: "16GB Gammix D30 3200MHz DDR4", price: 9200, stock: 22, specs: { ram_type: "DDR4" } },
     { id: 35, category: "RAM", brand: "Crucial", model: "32GB (2x16) Pro 3200MHz DDR4", price: 14560, stock: 15, specs: { ram_type: "DDR4" } },

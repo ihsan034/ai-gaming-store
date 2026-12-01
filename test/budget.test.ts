@@ -79,16 +79,16 @@ test('isImprovement: kategori eksilten (ucuz ama eksik) düzeltme reddedilir', (
 });
 
 test('describeForPriceSearch: RAM adında DDR türü yoksa eklenir, varsa tekrarlanmaz, diğer kategoriler değişmez', () => {
-    assert.equal(describeForPriceSearch(byId(32)), 'Corsair 16GB (2x8) Vengeance 3200MHz DDR4');
+    assert.equal(describeForPriceSearch(byId(40)), 'G.Skill 32GB (2x16) Trident Z5 RGB 6400MHz DDR5'); // adında DDR yok, eklenir
     assert.equal(describeForPriceSearch(byId(33)), 'Kingston 16GB Fury Beast 3600MHz DDR4'); // adında zaten var
     assert.equal(describeForPriceSearch(byId(38)), 'Corsair 32GB (2x16) Vengeance 5200MHz DDR5');
     assert.equal(describeForPriceSearch(byId(1)), 'AMD Ryzen 5 5600');
 });
 
 test('Fiyat arama istemleri DDR türünü ve birebir eşleşme kuralını içerir', () => {
-    const prompt = buildVerificationPrompt([{ product: byId(32), firstPrice: 24_160 }]);
+    const prompt = buildVerificationPrompt([{ product: byId(40), firstPrice: 90_000 }]);
 
-    assert.match(prompt, /ID32: Corsair 16GB \(2x8\) Vengeance 3200MHz DDR4 /);
+    assert.match(prompt, /ID40: G\.Skill 32GB \(2x16\) Trident Z5 RGB 6400MHz DDR5 /);
     assert.ok(prompt.includes(EXACT_MATCH_RULE));
     assert.match(EXACT_MATCH_RULE, /DDR4 ile DDR5/);
 });
@@ -123,7 +123,7 @@ test('readStoreCount: eksik, geçersiz ya da 1\'den küçük mağaza sayısı 1 
 test('buildVerificationPrompt: ürünü, ilk bulunan fiyatı ve mağaza sayısı isteğini içerir', () => {
     const prompt = buildVerificationPrompt([{ product: byId(32), firstPrice: 42_583 }]);
 
-    assert.match(prompt, /ID32: Corsair/);
+    assert.match(prompt, /ID32: Kingston/);
     assert.match(prompt, /42583 TL/);
     assert.match(prompt, /"stores"/);
     assert.match(prompt, /DOĞRULA/);
@@ -141,6 +141,6 @@ test('buildCorrectionPrompt: kullanıcının isteğini, bütçeyi ve parçaları
     assert.match(prompt, /60 bin TL oyun bilgisayarı/);
     assert.match(prompt, /DÜZELTME İSTEĞİ/);
     assert.match(prompt, /bütçe ise 60000 TL/);
-    assert.match(prompt, /ID32 .*güncel 42583 TL, katalog 6649 TL/);
+    assert.match(prompt, new RegExp(`ID32 .*güncel 42583 TL, katalog ${byId(32).price} TL`));
     assert.match(prompt, /ID1 .*güncel \d+ TL, katalog \d+ TL/); // fiyatı verilmeyen parça katalog fiyatıyla yazılır
 });
