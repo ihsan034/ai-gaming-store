@@ -178,15 +178,23 @@ async function verifyOutliers(suspicious: SuspiciousPrice[], prices: LivePrices,
         });
 
         const groundingUris = groundingUrisOf(response);
-        const parsed = extractJsonObject(response.text || "") ?? {};
+        const text = response.text || "";
+        const parsedOrNull = extractJsonObject(text);
+        const parsed = parsedOrNull ?? {};
+        // Doğrulama neden başarısız oluyor sorusunu loglardan cevaplayabilmek için ham yanıtın başı yazılır (kaynak adresleri kısaltılır)
+        console.log(`   📋 Doğrulama yanıtı (${text.length} karakter, ${groundingUris.size} arama kaynağı, JSON ${parsedOrNull ? "var" : "yok"}): ${text.replace(/https:\/\/vertexaisearch\S*/g, "<kaynak>").replace(/\s+/g, " ").slice(0, 400)}`);
 
         for (const { product: p, firstPrice } of suspicious) {
             const raw = parsed[`ID${p.id}`];
             const entry = readPriceEntry(raw);
             const label = `ID${p.id} ${p.brand} ${p.model}`;
 
-            if (!entry || !isSearchSource(entry.source, groundingUris)) {
-                console.log(`   ❌ ${label}: ${firstPrice} TL doğrulanamadı, katalog fiyatı kullanılacak`);
+            if (!entry) {
+                console.log(`   ❌ ${label}: ${firstPrice} TL doğrulanamadı, yanıtta bu ürün için fiyat yok; katalog fiyatı kullanılacak`);
+                continue;
+            }
+            if (!isSearchSource(entry.source, groundingUris)) {
+                console.log(`   ❌ ${label}: ${firstPrice} TL doğrulanamadı, ${Math.round(entry.price)} TL için kaynak arama sonucu değil (${entry.source ?? "kaynak yok"}); katalog fiyatı kullanılacak`);
                 continue;
             }
 
