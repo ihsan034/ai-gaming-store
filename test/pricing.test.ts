@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CatalogPricing } from '../src/pricing/CatalogPricing';
-import { LivePricing, MIN_PRICE_RATIO, PRICE_CACHE_TTL_MS } from '../src/pricing/LivePricing';
-import { GROUNDING_REDIRECT_PREFIX, extractJsonObject, readPriceEntry, isSearchSource } from '../src/pricing/priceParsing';
+import {
+    LivePricing, MIN_PRICE_RATIO, PRICE_CACHE_TTL_MS, OUTLIER_PRICE_RATIO, MIN_VERIFYING_STORES, buildVerificationPrompt
+} from '../src/pricing/LivePricing';
+import { GROUNDING_REDIRECT_PREFIX, extractJsonObject, readPriceEntry, readStoreCount, isSearchSource } from '../src/pricing/priceParsing';
 import { MockLLMClient } from '../src/ai/MockProviderFactory';
 import type { LLMResponse } from '../src/ai/LLMClient';
 import { byId, byIds, muteConsole } from './helpers';
@@ -58,11 +60,93 @@ test('LivePricing: katalog fiyatının yarısından düşük fiyat (taksit gibi)
     assert.deepEqual(await pricing.getPrices(byIds([1])), { 1: byId(1).price });
 });
 
-test('LivePricing: üst sınır yoktur, katlanmış gerçek fiyat kabul edilir', async () => {
+// --- Aykırı fiyat koruması: katalogun 3 katından pahalı fiyat önce doğrulanır ---
+
+// İlk aramada `first(id)` fiyatını, doğrulama aramasında (isteğin "DOĞRULA" kelimesinden anlaşılır) `verification(id)` cevabını verir
+function verifyingClient(first: (id: number) => number, verification: (id: number) => unknown) {
+    return new MockLLMClient(request => {
+        const ids = [...request.prompt.matchAll(/ID(\d+):/g)].map(m => Number(m[1]));
+        const verifying = request.prompt.includes('DOĞRULA');
+        const body: Record<string, unknown> = {};
+        for (const id of ids) body[`ID${id}`] = verifying ? verification(id) : { price: first(id), source: GROUNDED };
+        return JSON.stringify(body);
+    });
+}
+
+const verified = (price: number, stores: number) => ({ price, stores, source: GROUNDED });
+
+test('LivePricing: katalogun 3 katına kadar fiyat doğrulama olmadan kabul edilir', async () => {
+    const client = priceClient(id => Math.floor(byId(id).price * OUTLIER_PRICE_RATIO));
+    const prices = await new LivePricing(client).getPrices(byIds([1]));
+
+    assert.equal(client.calls.length, 1);
+    assert.deepEqual(prices, { 1: Math.floor(byId(1).price * OUTLIER_PRICE_RATIO) });
+});
+
+test('LivePricing: katalogdan 3 kat pahalı fiyat birden çok mağazada görünüyorsa kabul edilir (gerçek piyasa artışı)', async () => {
     // Örnek: 32 GB DDR5 katalogda 4.100 TL iken Akakçe'de 36.000 TL oldu
-    const pricing = new LivePricing(priceClient(id => byId(id).price * 9));
+    const client = verifyingClient(id => byId(id).price * 9, id => verified(byId(id).price * 9, MIN_VERIFYING_STORES));
+    const pricing = new LivePricing(client);
 
     assert.deepEqual(await pricing.getPrices(byIds([1])), { 1: byId(1).price * 9 });
+    assert.equal(client.calls.length, 2);
+
+    // Doğrulanan fiyat önbelleğe yazılır, tekrar arama yapılmaz
+    await pricing.getPrices(byIds([1]));
+    assert.equal(client.calls.length, 2);
+});
+
+test('LivePricing: katalogdan 3 kat pahalı fiyat tek mağazadaysa aykırı sayılır, katalog fiyatı kullanılır ve önbelleğe yazılmaz', async () => {
+    // 28.11.2026: Akakçe'de tek satıcının 42.583 TL'lik ilanı, kit normalde ~6.700 TL
+    const client = verifyingClient(id => byId(id).price * 6, id => verified(byId(id).price * 6, 1));
+    const pricing = new LivePricing(client);
+
+    assert.deepEqual(await pricing.getPrices(byIds([1])), { 1: byId(1).price });
+    assert.equal(client.calls.length, 2); // ilk arama + doğrulama, "bulunamadı" ikinci denemesi yok
+
+    // Önbelleğe yazılmadı: ilan düzelirse bir sonraki istek yeni fiyatı bulabilsin
+    await pricing.getPrices(byIds([1]));
+    assert.equal(client.calls.length, 4);
+});
+
+test('LivePricing: doğrulama aramasında normal fiyat bulunursa o fiyat kabul edilir', async () => {
+    const client = verifyingClient(id => byId(id).price * 6, id => verified(byId(id).price + 20, 1));
+
+    assert.deepEqual(await new LivePricing(client).getPrices(byIds([1])), { 1: byId(1).price + 20 });
+});
+
+test('LivePricing: mağaza sayısı bildirilmezse şüpheli fiyat doğrulanmış sayılmaz', async () => {
+    const client = verifyingClient(id => byId(id).price * 6, id => ({ price: byId(id).price * 6, source: GROUNDED }));
+
+    assert.deepEqual(await new LivePricing(client).getPrices(byIds([1])), { 1: byId(1).price });
+});
+
+test('LivePricing: doğrulama cevabı yok, kaynaksız ya da arama hatalıysa katalog fiyatı kullanılır', async () => {
+    const noAnswer = verifyingClient(id => byId(id).price * 6, () => null);
+    const noSource = verifyingClient(id => byId(id).price * 6, id => ({ price: byId(id).price * 6, stores: 5, source: 'https://uydurma.example' }));
+    const crashing = new MockLLMClient(request => {
+        if (request.prompt.includes('DOĞRULA')) throw new Error('ağ hatası');
+        return JSON.stringify({ ID1: { price: byId(1).price * 6, source: GROUNDED } });
+    });
+
+    for (const client of [noAnswer, noSource, crashing]) {
+        assert.deepEqual(await new LivePricing(client).getPrices(byIds([1])), { 1: byId(1).price });
+    }
+});
+
+test('LivePricing: aykırı fiyat yalnızca kendi ürününü etkiler, diğer fiyatlar canlı kalır', async () => {
+    const client = verifyingClient(id => (id === 1 ? byId(1).price * 6 : byId(id).price + 7), id => verified(byId(id).price * 6, 1));
+
+    assert.deepEqual(await new LivePricing(client).getPrices(byIds([1, 11])), { 1: byId(1).price, 11: byId(11).price + 7 });
+});
+
+test('buildVerificationPrompt: ürünü, ilk bulunan fiyatı ve mağaza sayısı isteğini içerir', () => {
+    const prompt = buildVerificationPrompt([{ product: byId(32), firstPrice: 42_583 }]);
+
+    assert.match(prompt, /ID32: /);
+    assert.match(prompt, /42583 TL/);
+    assert.match(prompt, /"stores"/);
+    assert.match(prompt, /DOĞRULA/);
 });
 
 test('LivePricing: bulunan fiyat önbellekten gelir, ikinci istek yapay zekâya gitmez', async () => {
@@ -121,6 +205,16 @@ test('priceParsing: fiyat girdisi nesne veya düz sayı olabilir, geçersizler r
     assert.equal(readPriceEntry(null), null);
     assert.equal(readPriceEntry({ price: -5 }), null);
     assert.equal(readPriceEntry('abc'), null);
+});
+
+test('priceParsing: mağaza sayısı eksik, geçersiz ya da 1\'den küçükse 1 sayılır', () => {
+    assert.equal(readStoreCount({ price: 1, stores: 4 }), 4);
+    assert.equal(readStoreCount({ price: 1, stores: 2.9 }), 2);
+    assert.equal(readStoreCount({ price: 1 }), 1);
+    assert.equal(readStoreCount({ price: 1, stores: 0 }), 1);
+    assert.equal(readStoreCount({ price: 1, stores: 'çok' }), 1);
+    assert.equal(readStoreCount(null), 1);
+    assert.equal(readStoreCount(4200), 1);
 });
 
 test('priceParsing: kaynak yalnızca Google yönlendirmesi veya yanıttaki kaynaklarsa geçerlidir', () => {

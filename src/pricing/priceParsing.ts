@@ -22,6 +22,14 @@ export function extractJsonObject(text: string): Record<string, unknown> | null 
     }
 }
 
+// Doğrulama aramasında modelin bildirdiği "bu fiyata yakın fiyat veren farklı mağaza sayısı".
+// Eksik, geçersiz veya 1'den küçükse 1 sayılır: doğrulanamayan fiyat tek mağaza fiyatı gibi ele alınır.
+export function readStoreCount(entry: unknown): number {
+    if (typeof entry !== 'object' || entry === null || !('stores' in entry)) return 1;
+    const stores = Math.floor(Number(entry.stores));
+    return Number.isFinite(stores) && stores >= 1 ? stores : 1;
+}
+
 // Bir ürünün değeri { "price": 5499, "source": "https://..." } veya düz sayı olarak gelebilir
 export function readPriceEntry(entry: unknown): { price: number; source?: string } | null {
     if (typeof entry === 'object' && entry !== null && 'price' in entry) {
