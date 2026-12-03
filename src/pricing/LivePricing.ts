@@ -39,9 +39,22 @@ export interface LivePricingOptions {
     cacheTtlMs?: number;
 }
 
+// Fiyat aramasında ürünün nasıl yazılacağı. RAM'de DDR türü model adında yoksa eklenir: Corsair Vengeance
+// hem DDR4 hem DDR5 olarak satıldığı için "16GB (2x8) Vengeance 3200MHz" tek başına yanlış ürünün fiyatını getirebilir.
+export function describeForPriceSearch(product: Product): string {
+    const name = `${product.brand} ${product.model}`;
+    const ramType = product.category === 'RAM' ? product.specs.ram_type : undefined;
+    return typeof ramType === 'string' && !name.toUpperCase().includes(ramType.toUpperCase())
+        ? `${name} ${ramType}`
+        : name;
+}
+
+// Fiyat aramasının ürün eşleştirme kuralı (hem ilk arama hem doğrulama araması kullanır)
+export const EXACT_MATCH_RULE = 'Ürün adındaki model, kapasite, kit düzeni (ör. 2x8 ile 1x16 farklıdır) ve DDR türü birebir eşleşmeli; DDR4 ile DDR5 veya farklı kapasite ya da kit farklı üründür, onların fiyatını kullanma.';
+
 export function buildPriceSearchPrompt(products: Product[]): string {
     const productList = products
-        .map(p => `ID${p.id}: ${p.brand} ${p.model}`)
+        .map(p => `ID${p.id}: ${describeForPriceSearch(p)}`)
         .join('\n');
 
     return `Türkiye'de şu PC bileşenlerinin güncel, sıfır ürün satış fiyatlarını ara. Her ürün için ayrı arama yap; fiyat karşılaştırma sitelerini (Akakçe, Cimri) ve e-ticaret sitelerini (Hepsiburada, Trendyol, İtopya) kullan:
@@ -50,6 +63,7 @@ ${productList}
 
 Kurallar:
 - Fiyat, ürünün tek seferde ödenen TL fiyatı olmalı; taksit tutarı, ikinci el veya farklı model fiyatı kullanma.
+- ${EXACT_MATCH_RULE}
 - Her fiyat için o fiyatı gördüğün Google arama sonucunun bağlantısını "source" alanına olduğu gibi kopyala; adres uydurma veya kendin yazma.
 - Fiyatı bu aramada gördüğün sonuçlardan al, kendi bilgine dayanarak fiyat yazma.
 - Güvenilir bir fiyat bulamadığın ürün için null yaz.
@@ -68,7 +82,7 @@ export interface SuspiciousPrice {
 export function buildVerificationPrompt(items: readonly SuspiciousPrice[]): string {
     const productList = items
         .map(({ product: p, firstPrice }) =>
-            `ID${p.id}: ${p.brand} ${p.model} (ilk bulunan fiyat: ${firstPrice} TL, katalog fiyatı: ${p.price} TL)`)
+            `ID${p.id}: ${describeForPriceSearch(p)} (ilk bulunan fiyat: ${firstPrice} TL, katalog fiyatı: ${p.price} TL)`)
         .join('\n');
 
     return `Türkiye'de şu PC bileşenlerinin fiyatını DOĞRULA. İlk aramada fiyatlar kataloğumuzdan çok yüksek çıktı; tek bir mağazanın aşırı ilanı olabilir:
@@ -76,7 +90,7 @@ export function buildVerificationPrompt(items: readonly SuspiciousPrice[]): stri
 ${productList}
 
 Her ürün için fiyat karşılaştırma sitelerine (Akakçe, Cimri) ve e-ticaret sitelerine (Hepsiburada, Trendyol, İtopya, MediaMarkt, Vatan) bak ve şunları bildir:
-- "price": ürünün stokta olan en düşük güncel, sıfır, tek seferde ödenen TL fiyatı (taksit, ikinci el veya farklı model değil).
+- "price": ürünün stokta olan en düşük güncel, sıfır, tek seferde ödenen TL fiyatı (taksit, ikinci el veya farklı model değil). ${EXACT_MATCH_RULE}
 - "stores": ürünü stokta satan ve fiyatı "price" değerinden en fazla %20 yüksek olan FARKLI mağaza sayısı ("price" veren mağaza dahil). Yalnızca tek mağaza varsa 1 yaz.
 - "source": fiyatı gördüğün Google arama sonucunun bağlantısı; olduğu gibi kopyala, adres uydurma.
 Güvenilir bir fiyat bulamadığın ürün için null yaz.

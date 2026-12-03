@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CatalogPricing } from '../src/pricing/CatalogPricing';
 import {
-    LivePricing, MIN_PRICE_RATIO, PRICE_CACHE_TTL_MS, OUTLIER_PRICE_RATIO, MIN_VERIFYING_STORES, buildVerificationPrompt
+    LivePricing, MIN_PRICE_RATIO, PRICE_CACHE_TTL_MS, OUTLIER_PRICE_RATIO, MIN_VERIFYING_STORES, buildVerificationPrompt,
+    buildPriceSearchPrompt, describeForPriceSearch, EXACT_MATCH_RULE
 } from '../src/pricing/LivePricing';
 import { GROUNDING_REDIRECT_PREFIX, extractJsonObject, readPriceEntry, readStoreCount, isSearchSource } from '../src/pricing/priceParsing';
 import { MockLLMClient } from '../src/ai/MockProviderFactory';
@@ -205,6 +206,27 @@ test('priceParsing: fiyat girdisi nesne veya düz sayı olabilir, geçersizler r
     assert.equal(readPriceEntry(null), null);
     assert.equal(readPriceEntry({ price: -5 }), null);
     assert.equal(readPriceEntry('abc'), null);
+});
+
+// --- Ürün tarifi: RAM'de DDR türü ve birebir eşleşme kuralı ---
+
+test('describeForPriceSearch: RAM adında DDR türü yoksa eklenir, varsa tekrarlanmaz, diğer kategoriler değişmez', () => {
+    // Corsair Vengeance hem DDR4 hem DDR5 satılır; adında DDR yazmıyor, katalogdaki ram_type eklenir
+    assert.equal(describeForPriceSearch(byId(32)), 'Corsair 16GB (2x8) Vengeance 3200MHz DDR4');
+    assert.equal(describeForPriceSearch(byId(33)), 'Kingston 16GB Fury Beast 3600MHz DDR4'); // adında zaten var
+    assert.equal(describeForPriceSearch(byId(38)), 'Corsair 32GB (2x16) Vengeance 5200MHz DDR5');
+    assert.equal(describeForPriceSearch(byId(1)), 'AMD Ryzen 5 5600');
+});
+
+test('Fiyat arama ve doğrulama istemleri DDR türünü ve birebir eşleşme kuralını içerir', () => {
+    const search = buildPriceSearchPrompt(byIds([32]));
+    const verification = buildVerificationPrompt([{ product: byId(32), firstPrice: 24_160 }]);
+
+    assert.match(search, /ID32: Corsair 16GB \(2x8\) Vengeance 3200MHz DDR4\n/);
+    assert.match(verification, /ID32: Corsair 16GB \(2x8\) Vengeance 3200MHz DDR4 \(/);
+    assert.ok(search.includes(EXACT_MATCH_RULE));
+    assert.ok(verification.includes(EXACT_MATCH_RULE));
+    assert.match(EXACT_MATCH_RULE, /DDR4 ile DDR5/);
 });
 
 test('priceParsing: mağaza sayısı eksik, geçersiz ya da 1\'den küçükse 1 sayılır', () => {
