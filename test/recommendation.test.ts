@@ -6,6 +6,9 @@ import type { RequestHandler } from 'express';
 import { MockProviderFactory, MockLLMClient, DEMO_RECOMMENDATION } from '../src/ai/MockProviderFactory';
 import { LivePricing } from '../src/pricing/LivePricing';
 import { CatalogPricing } from '../src/pricing/CatalogPricing';
+import type { PricingStrategy } from '../src/pricing/PricingStrategy';
+import { GROUNDING_REDIRECT_PREFIX } from '../src/pricing/priceParsing';
+import { correctionLimit } from '../src/validation/BudgetRule';
 import { createValidationChain } from '../src/validation/createValidationChain';
 import { RecommendationService, RecommendationError } from '../src/RecommendationService';
 import { createApp, mapAiError } from '../src/app';
@@ -102,6 +105,196 @@ test('Servis: bütçeyi aşan öneri için uyarı üretir', async () => {
 
     assert.equal(result.warnings.length, 1);
     assert.match(result.warnings[0] ?? '', /bütçe/);
+});
+
+// --- Bütçe düzeltmesi: toplam bütçeyi %10'dan fazla aşarsa yapay zekâdan tek bir düzeltme istenir ---
+
+// Katalog fiyatını kullanır, ama belirtilen ürünlerin fiyatını değiştirir (canlı fiyat sıçramasını taklit eder)
+function pricingWith(overrides: Record<number, number>): PricingStrategy {
+    return {
+        name: 'test',
+        getPrices: async parts => Object.fromEntries(parts.map(p => [p.id, overrides[p.id] ?? p.price]))
+    };
+}
+
+const SPIKE = { 32: 42_583 }; // 28.11.2026: tek satıcının 16GB DDR4 kiti için istediği fiyat
+const WITH_KINGSTON = GOOD_SYSTEM_IDS.map(id => (id === 32 ? 33 : id)); // 16GB DDR4 Kingston, normal fiyatlı
+const GOOD_TOTAL = GOOD_SYSTEM_IDS.reduce((sum, id) => sum + byId(id).price, 0);
+const isCorrection = (prompt: string) => prompt.includes('DÜZELTME İSTEĞİ');
+
+function budgetService(
+    recommend: (prompt: string) => string,
+    options: { overrides?: Record<number, number>; correctOverBudget?: boolean } = {}
+) {
+    const recommender = new MockLLMClient(request => recommend(request.prompt));
+    const service = new RecommendationService({
+        recommender,
+        pricing: pricingWith(options.overrides ?? {}),
+        validation: createValidationChain(),
+        catalog,
+        correctOverBudget: options.correctOverBudget
+    });
+    return { service, recommender };
+}
+
+test('Bütçe: tek parçanın fiyatı fırlayıp bütçeyi %10\'dan fazla aşınca düzeltme istenir ve daha ucuz sistem döner', async () => {
+    const { service, recommender } = budgetService(
+        prompt => isCorrection(prompt)
+            ? recommendation(WITH_KINGSTON, { budget_tl: 60_000, ai_explanation: 'düzeltilmiş sistem' })
+            : recommendation(GOOD_SYSTEM_IDS, { budget_tl: 60_000 }),
+        { overrides: SPIKE }
+    );
+
+    const result = await service.recommend('60 bin TL oyun bilgisayarı');
+
+    assert.equal(recommender.calls.length, 2);
+    assert.deepEqual(result.recommended_product_ids, WITH_KINGSTON);
+    assert.equal(result.total_price, WITH_KINGSTON.reduce((sum, id) => sum + byId(id).price, 0));
+    assert.equal(result.ai_explanation, 'düzeltilmiş sistem');
+    assert.deepEqual(result.warnings, []);
+});
+
+test('Bütçe: %3-%10 arası küçük aşımda düzeltme istenmez, sistem korunur ve yalnızca uyarı verilir', async () => {
+    // Gerçek deneme: 60.000 TL'ye 62.762 TL (%4,6) çıkmıştı; düzeltme güçlü sistemi zayıf bir sisteme düşürmüştü
+    const budget = Math.round(GOOD_TOTAL / 1.05); // toplam bütçenin yaklaşık %5 üstünde
+    assert.ok(GOOD_TOTAL <= correctionLimit(budget));
+    const { service, recommender } = budgetService(() => recommendation(GOOD_SYSTEM_IDS, { budget_tl: budget }));
+
+    const result = await service.recommend('x');
+
+    assert.equal(recommender.calls.length, 1);
+    assert.deepEqual(result.recommended_product_ids, GOOD_SYSTEM_IDS);
+    assert.equal(result.warnings.length, 1);
+    assert.match(result.warnings[0] ?? '', /bütçe/);
+});
+
+test('Bütçe: düzeltme isteği kullanıcının isteğini, bütçeyi ve parçaların güncel fiyatlarını içerir', async () => {
+    const { service, recommender } = budgetService(
+        prompt => isCorrection(prompt) ? recommendation(WITH_KINGSTON) : recommendation(GOOD_SYSTEM_IDS, { budget_tl: 60_000 }),
+        { overrides: SPIKE }
+    );
+
+    await service.recommend('60 bin TL oyun bilgisayarı');
+    const correction = recommender.calls[1];
+
+    assert.match(correction?.prompt ?? '', /60 bin TL oyun bilgisayarı/);
+    assert.match(correction?.prompt ?? '', /bütçe ise 60000 TL/);
+    assert.match(correction?.prompt ?? '', new RegExp(`ID32 .*güncel 42583 TL, katalog ${byId(32).price} TL`));
+    assert.equal(correction?.systemInstruction, recommender.calls[0]?.systemInstruction);
+});
+
+test('Bütçe: toplam bütçenin %3 tolerans payı içindeyse düzeltme istenmez ve uyarı çıkmaz', async () => {
+    const budget = Math.ceil(GOOD_TOTAL / 1.02); // toplam bütçenin yaklaşık %2 üstünde
+    const { service, recommender } = budgetService(() => recommendation(GOOD_SYSTEM_IDS, { budget_tl: budget }));
+
+    const result = await service.recommend('x');
+
+    assert.equal(recommender.calls.length, 1);
+    assert.equal(result.total_price, GOOD_TOTAL);
+    assert.deepEqual(result.warnings, []);
+});
+
+test('Bütçe: bütçe belirtilmediyse düzeltme istenmez', async () => {
+    const { service, recommender } = budgetService(() => recommendation(GOOD_SYSTEM_IDS, { budget_tl: null }), { overrides: SPIKE });
+
+    assert.deepEqual((await service.recommend('x')).warnings, []);
+    assert.equal(recommender.calls.length, 1);
+});
+
+test('Bütçe: düzeltme de bütçeyi aşıyorsa ilk öneri korunur ve uyarı verilir (en fazla bir düzeltme)', async () => {
+    const { service, recommender } = budgetService(
+        () => recommendation(GOOD_SYSTEM_IDS, { budget_tl: 60_000 }), // düzeltme isteğine de aynı sistemi verir
+        { overrides: SPIKE }
+    );
+
+    const result = await service.recommend('x');
+
+    assert.equal(recommender.calls.length, 2);
+    assert.deepEqual(result.recommended_product_ids, GOOD_SYSTEM_IDS);
+    assert.equal(result.warnings.length, 1);
+    assert.match(result.warnings[0] ?? '', /bütçe/);
+});
+
+test('Bütçe: düzeltme parça (kategori) eksiltiyorsa kabul edilmez', async () => {
+    const { service } = budgetService(
+        prompt => isCorrection(prompt) ? recommendation([1, 22]) : recommendation(GOOD_SYSTEM_IDS, { budget_tl: 60_000 }),
+        { overrides: SPIKE }
+    );
+
+    const result = await service.recommend('x');
+
+    assert.deepEqual(result.recommended_product_ids, GOOD_SYSTEM_IDS);
+    assert.equal(result.is_full_system, true);
+    assert.equal(result.warnings.length, 1);
+});
+
+test('Bütçe: düzeltme yeni uyumsuzluk getiriyorsa kabul edilmez', async () => {
+    // Daha ucuz ama DDR5 bellek (id 36) AM4 anakart ve işlemciyle uyumsuz
+    const incompatible = GOOD_SYSTEM_IDS.map(id => (id === 32 ? 36 : id));
+    const { service } = budgetService(
+        prompt => isCorrection(prompt) ? recommendation(incompatible) : recommendation(GOOD_SYSTEM_IDS, { budget_tl: 60_000 }),
+        { overrides: { ...SPIKE, 36: 1_000 } }
+    );
+
+    const result = await service.recommend('x');
+
+    assert.deepEqual(result.recommended_product_ids, GOOD_SYSTEM_IDS);
+});
+
+test('Bütçe: düzeltme isteği hata verirse ya da bozuk JSON dönerse ilk öneri uyarıyla korunur', async () => {
+    for (const failure of [
+        () => { throw Object.assign(new Error('kota'), { status: 429 }); },
+        () => 'bu JSON değil'
+    ]) {
+        const { service } = budgetService(
+            prompt => isCorrection(prompt) ? failure() : recommendation(GOOD_SYSTEM_IDS, { budget_tl: 60_000 }),
+            { overrides: SPIKE }
+        );
+
+        const result = await service.recommend('x');
+
+        assert.deepEqual(result.recommended_product_ids, GOOD_SYSTEM_IDS);
+        assert.equal(result.warnings.length, 1);
+    }
+});
+
+test('Bütçe: correctOverBudget=false iken ek yapay zekâ çağrısı yapılmaz, yalnızca uyarı verilir', async () => {
+    const { service, recommender } = budgetService(
+        () => recommendation(GOOD_SYSTEM_IDS, { budget_tl: 60_000 }),
+        { overrides: SPIKE, correctOverBudget: false }
+    );
+
+    const result = await service.recommend('x');
+
+    assert.equal(recommender.calls.length, 1);
+    assert.equal(result.warnings.length, 1);
+});
+
+test('Bütçe: 28.11 olayı — tek mağazadaki 42.583 TL fiyat doğrulamada elenir, 60 bin TL isteği bütçede kalır', async () => {
+    // Uçtan uca: gerçek LivePricing, sahte yapay zekâ. İlk arama aykırı fiyatı bulur, doğrulama "tek mağaza" der.
+    const provider = new MockProviderFactory({
+        recommendation: () => recommendation(GOOD_SYSTEM_IDS, { budget_tl: 60_000 }),
+        priceSearch: request => {
+            const ids = [...request.prompt.matchAll(/ID(\d+):/g)].map(m => Number(m[1]));
+            const verifying = request.prompt.includes('DOĞRULA');
+            return JSON.stringify(Object.fromEntries(ids.map(id => [
+                `ID${id}`,
+                { price: id === 32 ? 42_583 : byId(id).price, stores: 1, source: `${GROUNDING_REDIRECT_PREFIX}${verifying ? 'v' : 'p'}${id}` }
+            ])));
+        }
+    });
+    const service = new RecommendationService({
+        recommender: provider.createRecommendationClient(),
+        pricing: new LivePricing(provider.createPriceSearchClient()),
+        validation: createValidationChain(),
+        catalog
+    });
+
+    const result = await service.recommend('60 bin TL oyun bilgisayarı');
+
+    assert.equal(result.price_overrides[32], byId(32).price);
+    assert.deepEqual(result.warnings, []);
+    assert.equal(provider.recommendationClient.calls.length, 1); // fiyat düzeldiği için düzeltme gerekmedi
 });
 
 test('Servis: uyumsuz parçalar için uyarı üretir', async () => {

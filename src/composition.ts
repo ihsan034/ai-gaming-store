@@ -28,6 +28,8 @@ export function createRecommendationService(env: NodeJS.ProcessEnv = process.env
         pricing: createPricingStrategy(env, provider),
         validation: createValidationChain(),
         // Yapay zekâya sadece piyasada bulunan ürünler gösterilir (stok 0 = artık satılmıyor)
-        catalog: products.filter(p => p.stock > 0)
+        catalog: products.filter(p => p.stock > 0),
+        // BUDGET_CORRECTION=off: bütçe %10'dan fazla aşılınca ek yapay zekâ çağrısı (düzeltme) yapılmaz, yalnızca uyarı verilir
+        correctOverBudget: (env.BUDGET_CORRECTION ?? 'on').toLowerCase() !== 'off'
     });
 }

@@ -5,6 +5,29 @@ export function catalogForPrompt(catalog: readonly Product[]): string {
     return JSON.stringify(catalog.map(({ stock, ...rest }) => rest));
 }
 
+export interface CorrectionContext {
+    userPrompt: string;
+    budget: number;
+    total: number;
+    parts: readonly Product[];
+    // Parça başına güncel (canlı) fiyat
+    prices: Readonly<Record<number, number>>;
+}
+
+// Toplam bütçeyi %10'dan fazla aşınca yapay zekâdan bir kez düzeltme istemek için: ilk istek + güncel fiyatlar + hedef
+export function buildCorrectionPrompt(context: CorrectionContext): string {
+    const list = context.parts
+        .map(p => `- ID${p.id} ${p.brand} ${p.model} (${p.category}): güncel ${context.prices[p.id] ?? p.price} TL, katalog ${p.price} TL`)
+        .join('\n');
+
+    return `${context.userPrompt}
+
+DÜZELTME İSTEĞİ: Önerdiğin sistemin güncel mağaza fiyatlarıyla toplamı ${context.total} TL çıktı, bütçe ise ${context.budget} TL. Katalog fiyatları bazı ürünlerde eskimiş. Önerdiğin parçaların güncel fiyatları:
+${list}
+
+Sistemi, güncel fiyatlarla toplamı ${context.budget} TL'yi aşmayacak şekilde yeniden düzenle. Güncel fiyatı katalogdan çok yükselmiş parçaları daha ucuz ve uyumlu alternatiflerle değiştir; diğer parçaları, uyumluluğu ve kategorileri koru (parça çıkarma). Yeni seçtiğin parçaların fiyatı da katalogdan biraz yüksek çıkabilir, payını bırak. Aynı JSON formatında yanıt ver ve budget_tl alanına ${context.budget} yaz.`;
+}
+
 export function buildSystemInstruction(catalog: readonly Product[]): string {
     return `
         Sen bir bilgisayar donanımı uzmanısın ve bir e-ticaret sitesinin akıllı sistem toplama asistanısın.
