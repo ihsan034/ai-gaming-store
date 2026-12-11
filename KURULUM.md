@@ -43,6 +43,7 @@ Hepsi `.env` dosyasına (ya da Render'da ortam değişkeni olarak) yazılır.
 | `GEMINI_API_KEY` | yok | Gemini API anahtarı. `AI_PROVIDER=gemini` iken zorunludur, yoksa sunucu başlamaz |
 | `AI_PROVIDER` | `gemini` | `gemini` (gerçek) veya `mock` (sahte, kredisiz). Abstract Factory'nin hangi fabrikayı kullanacağını seçer |
 | `PRICING_MODE` | `live` | `live` (Google aramasıyla canlı fiyat) veya `catalog` (kataloğa yazılı fiyat). Strategy'yi seçer |
+| `BUDGET_CORRECTION` | `on` | `off` yapılırsa toplam bütçeyi %10'dan fazla aşınca yapay zekâdan düzeltme istenmez, yalnızca uyarı verilir. Düzeltme ek bir yapay zekâ çağrısıdır (maliyet) ve en fazla bir kez yapılır |
 | `PORT` | `5000` | Sunucu portu |
 | `LIMIT_PER_IP_PER_MINUTE` | `3` | Bir IP'nin dakikadaki öneri isteği |
 | `LIMIT_PER_IP_PER_DAY` | `10` | Bir IP'nin günlük öneri isteği |

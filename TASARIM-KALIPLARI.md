@@ -192,9 +192,11 @@ classDiagram
 | `MemoryTypeRule` | Bellek tipi anakart ve işlemciyle uyumlu |
 | `PsuWattageRule` | Güç kaynağı ≥ ekran kartının önerilen gücü |
 | `CoolerRule` | Soğutucu işlemcinin gücüne uygun |
-| `BudgetRule` | Gerçek fiyatlı toplam ≤ kullanıcının bütçesi |
+| `BudgetRule` | Gerçek fiyatlı toplam ≤ kullanıcının bütçesi + %3 tolerans payı |
 
 Kullanıcının bütçesini yapay zekâ `budget_tl` alanıyla bildirir (belirtilmediyse `null`, bu durumda bütçe denetlenmez). Bulunan ihlaller yanıtta `warnings` olarak döner ve arayüzde "⚠️ Dikkat" mesajı olarak gösterilir.
+
+**Bütçe düzeltmesi:** Yapay zekâ parçaları katalog fiyatlarıyla seçer, toplam ise canlı fiyatlarla hesaplanır; ikisi arasında fark olabilir. Toplam bütçeyi **%10'dan fazla** aşarsa (`CORRECTION_THRESHOLD`) `RecommendationService` yapay zekâya parçaların güncel fiyatlarını gösterip sistemi yeniden düzenlemesini **bir kez** ister. Düzeltme yalnızca daha ucuzsa, kategori eksiltmiyorsa ve yeni uyumsuzluk getirmiyorsa kabul edilir. %3 ile %10 arasındaki aşımlar yalnızca uyarı alır: gerçek bir denemede %4,6'lık aşımı "düzeltmek" güçlü bir sistemi bütçenin %19 altında, zayıf bir sisteme düşürmüştü. `BUDGET_CORRECTION=off` ile kapatılabilir.
 
 ```mermaid
 classDiagram
@@ -218,7 +220,7 @@ classDiagram
 
 **Problem:** "Bir ürünün bugünkü fiyatı nedir?" sorusunun cevabı tek bir yerde sabitlenmişti.
 
-**Çözüm:** `PricingStrategy` arayüzünün iki gerçekleştirmesi vardır: `CatalogPricing` (kataloğa yazılı fiyat, ücretsiz) ve `LivePricing` (Google aramasıyla doğrulanmış fiyat; kaynak arama sonucu olmalı, katalog fiyatının en az yarısı olmalı, 24 saat önbellek, bulunamazsa katalog fiyatına düşer). Seçim çalışma zamanında `PRICING_MODE` ortam değişkeniyle yapılır ([`composition.ts`](src/composition.ts)).
+**Çözüm:** `PricingStrategy` arayüzünün iki gerçekleştirmesi vardır: `CatalogPricing` (kataloğa yazılı fiyat, ücretsiz) ve `LivePricing` (Google aramasıyla doğrulanmış fiyat; kaynak arama sonucu olmalı, katalog fiyatının en az yarısı olmalı, katalogun 3 katından pahalı fiyat ayrı bir doğrulama aramasında en az 2 farklı mağazada görünmeli, 24 saat önbellek, bulunamazsa katalog fiyatına düşer). Aykırı fiyat koruması, 28.11.2026'da tek satıcının 42.583 TL'lik RAM ilanının 60.000 TL'lik bir isteği ~96.000 TL'ye çıkarmasından sonra eklendi. Seçim çalışma zamanında `PRICING_MODE` ortam değişkeniyle yapılır ([`composition.ts`](src/composition.ts)).
 
 ```mermaid
 classDiagram
@@ -237,7 +239,8 @@ classDiagram
 
 ## Sınırlar
 
-- Doğrulama zinciri ihlalleri **uyarı olarak bildirir**; sistemi otomatik düzeltmez veya yapay zekâya geri bildirimle yeniden sordurmaz. Bu, sonraki adım olarak düşünülmüştür.
+- Doğrulama zinciri ihlalleri **uyarı olarak bildirir**; sistemi kendisi düzeltmez. Tek istisna bütçedir: toplam bütçeyi %10'dan fazla aşarsa servis yapay zekâdan **bir kez** düzeltme ister. Uyumluluk ihlalleri (soket, bellek, güç kaynağı, soğutucu) için böyle bir yeniden sorma yoktur.
+- Aykırı fiyat koruması "kaç mağazada görünüyor" bilgisinde modelin kendi bildirimine dayanır. Koruma devreye girince o parça katalog fiyatıyla hesaplanır; ürün piyasada gerçekten pahalıysa toplam düşük görünebilir. Bu yeni doğrulama ve düzeltme istekleri bu dalda yalnızca sahte sağlayıcıyla test edilmiştir.
 - Gerçek sağlayıcı yalnızca Gemini'dir; ikinci bir sağlayıcı (ör. başka bir model) eklenmemiştir. Mimari bunu bir fabrika ve bir adaptörle mümkün kılar.
 - Bütçe, yapay zekânın `budget_tl` alanına güvenir; model bütçeyi yanlış okursa `BudgetRule` yanlış karşılaştırma yapar. Gerçek Gemini ile yapılan tek denemede bu alanın doğru doldurulup doldurulmadığı ayrıca doğrulanmamıştır.
 - **Tasarımın bilinen bir sızıntısı:** Fiyat kaynağı doğrulaması Gemini'ye özgü iki şey içerir: `GROUNDING_REDIRECT_PREFIX` (Google'ın yönlendirme adresi, `src/pricing/priceParsing.ts`) ve fiyat arama metnindeki "Google arama sonucu" ifadesi (`src/pricing/LivePricing.ts`). Başka bir sağlayıcıya (ör. GPT) geçişte yeni fabrika ve adaptöre ek olarak bu doğrulamanın sağlayıcıya taşınması gerekir; yani geçiş tamamen "iki yeni sınıf"tan ibaret olmaz.
