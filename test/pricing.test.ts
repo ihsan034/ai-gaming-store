@@ -211,19 +211,19 @@ test('priceParsing: fiyat girdisi nesne veya düz sayı olabilir, geçersizler r
 // --- Ürün tarifi: RAM'de DDR türü ve birebir eşleşme kuralı ---
 
 test('describeForPriceSearch: RAM adında DDR türü yoksa eklenir, varsa tekrarlanmaz, diğer kategoriler değişmez', () => {
-    // Corsair Vengeance hem DDR4 hem DDR5 satılır; adında DDR yazmıyor, katalogdaki ram_type eklenir
-    assert.equal(describeForPriceSearch(byId(32)), 'Corsair 16GB (2x8) Vengeance 3200MHz DDR4');
+    // Adında DDR yazmayan RAM'e katalogdaki ram_type eklenir (aynı seri DDR4 ve DDR5 olarak satılabiliyor)
+    assert.equal(describeForPriceSearch(byId(40)), 'G.Skill 32GB (2x16) Trident Z5 RGB 6400MHz DDR5');
     assert.equal(describeForPriceSearch(byId(33)), 'Kingston 16GB Fury Beast 3600MHz DDR4'); // adında zaten var
     assert.equal(describeForPriceSearch(byId(38)), 'Corsair 32GB (2x16) Vengeance 5200MHz DDR5');
     assert.equal(describeForPriceSearch(byId(1)), 'AMD Ryzen 5 5600');
 });
 
 test('Fiyat arama ve doğrulama istemleri DDR türünü ve birebir eşleşme kuralını içerir', () => {
-    const search = buildPriceSearchPrompt(byIds([32]));
-    const verification = buildVerificationPrompt([{ product: byId(32), firstPrice: 24_160 }]);
+    const search = buildPriceSearchPrompt(byIds([40]));
+    const verification = buildVerificationPrompt([{ product: byId(40), firstPrice: 190_000 }]);
 
-    assert.match(search, /ID32: Corsair 16GB \(2x8\) Vengeance 3200MHz DDR4\n/);
-    assert.match(verification, /ID32: Corsair 16GB \(2x8\) Vengeance 3200MHz DDR4 \(/);
+    assert.match(search, /ID40: G\.Skill 32GB \(2x16\) Trident Z5 RGB 6400MHz DDR5\n/);
+    assert.match(verification, /ID40: G\.Skill 32GB \(2x16\) Trident Z5 RGB 6400MHz DDR5 \(/);
     assert.ok(search.includes(EXACT_MATCH_RULE));
     assert.ok(verification.includes(EXACT_MATCH_RULE));
     assert.match(EXACT_MATCH_RULE, /DDR4 ile DDR5/);
