@@ -36,4 +36,21 @@ export class EditableBuild {
         this.items[index] = newPart;
         return removed;
     }
+
+    // Parçayı verilen sıraya (verilmezse sona) ekler
+    addPart(part: Product, index: number = this.items.length): void {
+        if (this.has(part.id)) throw new Error(`${part.id} numaralı parça zaten sistemde.`);
+        if (!Number.isInteger(index) || index < 0 || index > this.items.length) {
+            throw new RangeError(`Geçersiz sıra: ${index}`);
+        }
+        this.items.splice(index, 0, part);
+    }
+
+    // Parçayı çıkarır; geri alınırken aynı yere konabilmesi için sırasını da döndürür
+    removePart(productId: number): { part: Product; index: number } {
+        const index = this.items.findIndex(p => p.id === productId);
+        if (index === -1) throw new Error(`Sistemde ${productId} numaralı parça yok.`);
+        const [part] = this.items.splice(index, 1);
+        return { part: part!, index };
+    }
 }
