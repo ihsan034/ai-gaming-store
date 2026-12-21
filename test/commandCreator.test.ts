@@ -5,6 +5,8 @@ import { EditableBuild } from '../src/editing/EditableBuild';
 import { BuildEditor } from '../src/editing/BuildEditor';
 import { CommandCreator, EditRequestError } from '../src/editing/CommandCreator';
 import { ReplaceCommandCreator } from '../src/editing/ReplaceCommandCreator';
+import { AddCommandCreator } from '../src/editing/AddCommandCreator';
+import { RemoveCommandCreator } from '../src/editing/RemoveCommandCreator';
 import { ReplacePartCommand } from '../src/editing/ReplacePartCommand';
 import { AddPartCommand } from '../src/editing/AddPartCommand';
 import { RemovePartCommand } from '../src/editing/RemovePartCommand';
@@ -129,4 +131,71 @@ test('CommandCreator: yalnızca kendisine verilen katalogdaki (satıştaki) ür�
     const creator = new ReplaceCommandCreator(catalog.filter(p => p.id !== BIG_SSD));
 
     assert.throws(() => creator.create(build, { partId: SMALL_SSD, newPartId: BIG_SSD }), EditRequestError);
+});
+
+// --- AddCommandCreator / RemoveCommandCreator (Factory Method) ---
+
+const WITHOUT_GPU = GOOD_SYSTEM_IDS.filter(id => id !== GPU);
+
+test('AddCommandCreator: istekten AddPartCommand üretir', () => {
+    const build = new EditableBuild(byIds(WITHOUT_GPU));
+
+    const command = new AddCommandCreator(catalog).create(build, { action: 'add', newPartId: NEW_GPU });
+
+    assert.ok(command instanceof AddPartCommand);
+    command.execute();
+    assert.ok(build.has(NEW_GPU));
+});
+
+test('AddCommandCreator: katalogda olmayan ya da zaten sistemde olan ürün EditRequestError verir', () => {
+    const build = new EditableBuild(byIds(GOOD_SYSTEM_IDS));
+    const creator = new AddCommandCreator(catalog);
+
+    assert.throws(() => creator.create(build, { newPartId: 99_999 }), EditRequestError);
+    assert.throws(() => creator.create(build, {}), EditRequestError);
+    assert.throws(
+        () => creator.create(build, { newPartId: GPU }),
+        (error: unknown) => error instanceof EditRequestError && /zaten sistemde/.test(error.message)
+    );
+});
+
+test('RemoveCommandCreator: istekten RemovePartCommand üretir', () => {
+    const build = new EditableBuild(byIds(GOOD_SYSTEM_IDS));
+
+    const command = new RemoveCommandCreator(catalog).create(build, { action: 'remove', partId: GPU });
+
+    assert.ok(command instanceof RemovePartCommand);
+    command.execute();
+    assert.deepEqual(ids(build), WITHOUT_GPU);
+});
+
+test('RemoveCommandCreator: sistemde olmayan parça ve son parça çıkarılamaz', () => {
+    const creator = new RemoveCommandCreator(catalog);
+
+    assert.throws(() => creator.create(new EditableBuild(byIds(GOOD_SYSTEM_IDS)), { partId: NEW_GPU }), EditRequestError);
+    assert.throws(
+        () => creator.create(new EditableBuild(byIds([GPU])), { partId: GPU }),
+        (error: unknown) => error instanceof EditRequestError && /son parça/.test(error.message)
+    );
+});
+
+test('Factory Method: üst sınıf aynı create() ile her alt sınıftan farklı komut alır, hepsi aynı Invoker ile geri alınır', () => {
+    const build = new EditableBuild(byIds(GOOD_SYSTEM_IDS));
+    const editor = new BuildEditor();
+    const steps: [CommandCreator, object][] = [
+        [new RemoveCommandCreator(catalog), { partId: GPU }],
+        [new AddCommandCreator(catalog), { newPartId: NEW_GPU }],
+        [new ReplaceCommandCreator(catalog), { partId: SMALL_SSD, newPartId: BIG_SSD }]
+    ];
+
+    // Çağıran kod hangi alt sınıfla çalıştığını bilmez; ürettiği komut türü alt sınıfa bağlıdır
+    const kinds = steps.map(([creator, request]) => {
+        const command = creator.create(build, request);
+        editor.run(command);
+        return command.constructor.name;
+    });
+
+    assert.deepEqual(kinds, ['RemovePartCommand', 'AddPartCommand', 'ReplacePartCommand']);
+    while (editor.canUndo) editor.undo();
+    assert.deepEqual(ids(build), GOOD_SYSTEM_IDS);
 });
