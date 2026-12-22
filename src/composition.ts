@@ -6,6 +6,7 @@ import { LivePricing } from './pricing/LivePricing';
 import type { PricingStrategy } from './pricing/PricingStrategy';
 import { createValidationChain } from './validation/createValidationChain';
 import { RecommendationService } from './RecommendationService';
+import { EditBuildService } from './editing/EditBuildService';
 
 // Strategy'nin çalışma zamanında seçildiği yer:
 //   PRICING_MODE=live (varsayılan) → Google aramasıyla canlı fiyat
@@ -20,16 +21,25 @@ export function createPricingStrategy(env: NodeJS.ProcessEnv, provider: AIProvid
 }
 
 // Tüm parçaların birbirine bağlandığı tek yer (composition root)
-export function createRecommendationService(env: NodeJS.ProcessEnv = process.env): RecommendationService {
+export function createServices(env: NodeJS.ProcessEnv = process.env): {
+    recommendation: RecommendationService;
+    editing: EditBuildService;
+} {
     const provider = createProviderFromEnv(env);
+    // İki servis aynı nesneleri paylaşır: önerinin bulduğu canlı fiyat düzenlemede yeniden aranmaz
+    const pricing = createPricingStrategy(env, provider);
+    const validation = createValidationChain();
+    // Yapay zekâya ve düzenlemeye sadece piyasada bulunan ürünler açıktır (stok 0 = artık satılmıyor)
+    const catalog = products.filter(p => p.stock > 0);
 
-    return new RecommendationService({
+    const recommendation = new RecommendationService({
         recommender: provider.createRecommendationClient(),
-        pricing: createPricingStrategy(env, provider),
-        validation: createValidationChain(),
-        // Yapay zekâya sadece piyasada bulunan ürünler gösterilir (stok 0 = artık satılmıyor)
-        catalog: products.filter(p => p.stock > 0),
+        pricing,
+        validation,
+        catalog,
         // BUDGET_CORRECTION=off: bütçe %10'dan fazla aşılınca ek yapay zekâ çağrısı (düzeltme) yapılmaz, yalnızca uyarı verilir
         correctOverBudget: (env.BUDGET_CORRECTION ?? 'on').toLowerCase() !== 'off'
     });
+
+    return { recommendation, editing: new EditBuildService({ pricing, validation, catalog }) };
 }

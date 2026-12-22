@@ -1,16 +1,20 @@
 import path from 'node:path';
 import express, { type Express, type Request, type RequestHandler, type Response } from 'express';
 
-import { recommendLimiter } from './rateLimit';
+import { editLimiter, recommendLimiter } from './rateLimit';
 import { getErrorStatus } from './ai/errors';
 import { RecommendationError, type RecommendationService } from './RecommendationService';
-import type { ErrorResponse, Product, RecommendRequest, RecommendResponse } from './types';
+import type { EditBuildService } from './editing/EditBuildService';
+import { EditRequestError } from './editing/CommandCreator';
+import type { EditBuildRequest, EditBuildResponse, ErrorResponse, Product, RecommendRequest, RecommendResponse } from './types';
 
 export interface AppOptions {
     service: RecommendationService;
+    editService: EditBuildService;
     products: Product[];
     // Testlerde IP sınırını devre dışı bırakmak için değiştirilebilir
     limiter?: RequestHandler;
+    editRequestLimiter?: RequestHandler;
 }
 
 // Gemini/SDK hatalarını kullanıcıya anlatılabilir mesaj ve HTTP koduna çevirir
@@ -29,7 +33,9 @@ export function mapAiError(error: unknown): { status: number; message: string } 
     }
 }
 
-export function createApp({ service, products, limiter = recommendLimiter }: AppOptions): Express {
+export function createApp({
+    service, editService, products, limiter = recommendLimiter, editRequestLimiter = editLimiter
+}: AppOptions): Express {
     const app = express();
 
     // Render'da istek kullanıcı → Cloudflare → Render iç ağı → sunucu yolunu izler (loglarla doğrulandı:
@@ -60,6 +66,20 @@ export function createApp({ service, products, limiter = recommendLimiter }: App
             console.error("AI Hatası:", error);
             const { status, message } = mapAiError(error);
             return res.status(status).json({ error: message });
+        }
+    });
+
+    // Önerilen sistemi düzenle: parça değiştir, ekle, çıkar veya son işlemi geri al
+    app.post('/api/edit-build', editRequestLimiter, async (
+        req: Request<{}, EditBuildResponse | ErrorResponse, EditBuildRequest>,
+        res: Response<EditBuildResponse | ErrorResponse>
+    ) => {
+        try {
+            return res.json(await editService.edit(req.body));
+        } catch (error) {
+            if (error instanceof EditRequestError) return res.status(400).json({ error: error.message });
+            console.error("Düzenleme hatası:", error);
+            return res.status(500).json({ error: "Sistem düzenlenirken beklenmedik bir hata oluştu. Lütfen tekrar deneyin." });
         }
     });
 

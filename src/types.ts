@@ -30,6 +30,36 @@ export interface RecommendResponse {
     missing_categories: Category[];
     // Doğrulama zincirinin (Chain of Responsibility) bulduğu uyumsuzluk ve bütçe uyarıları
     warnings: string[];
+    // Yapay zekânın istekten okuduğu bütçe (yoksa null); sistem düzenlenirken bütçe kuralı için geri gönderilir
+    budget_tl: number | null;
+}
+
+// --- /api/edit-build ---
+
+// Dışarıdan geldiği için alanların tipine güvenilmez; EditBuildService ve CommandCreator'lar denetler
+export interface EditBuildRequest {
+    // İlk düzenlemede boş; sonraki isteklerde yanıttaki session_id
+    sessionId?: unknown;
+    // Ekrandaki sistemin parçaları: oturum yoksa bunlardan yeni oturum açılır
+    partIds?: unknown;
+    budget?: unknown;
+    // replace (partId, newPartId) | add (newPartId) | remove (partId) | undo
+    action?: unknown;
+    partId?: unknown;
+    newPartId?: unknown;
+}
+
+export interface EditBuildResponse {
+    session_id: string;
+    product_ids: number[];
+    total_price: number;
+    price_overrides: Record<number, number>;
+    is_full_system: boolean;
+    missing_categories: Category[];
+    warnings: string[];
+    // Yapılan işlemlerin açıklamaları, eskiden yeniye
+    history: string[];
+    can_undo: boolean;
 }
 
 export interface ErrorResponse {

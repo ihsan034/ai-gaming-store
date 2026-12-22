@@ -11,6 +11,7 @@ import { GROUNDING_REDIRECT_PREFIX } from '../src/pricing/priceParsing';
 import { correctionLimit } from '../src/validation/BudgetRule';
 import { createValidationChain } from '../src/validation/createValidationChain';
 import { RecommendationService, RecommendationError } from '../src/RecommendationService';
+import { EditBuildService } from '../src/editing/EditBuildService';
 import { createApp, mapAiError } from '../src/app';
 import { createPricingStrategy } from '../src/composition';
 import { products } from '../src/products';
@@ -389,7 +390,8 @@ async function withServer(
     run: (baseUrl: string) => Promise<void>,
     limiter: RequestHandler = (_req, _res, next) => next()
 ): Promise<void> {
-    const server = createApp({ service, products, limiter }).listen(0);
+    const editService = new EditBuildService({ pricing: new CatalogPricing(), validation: createValidationChain(), catalog });
+    const server = createApp({ service, editService, products, limiter }).listen(0);
     await once(server, 'listening');
     try {
         await run(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);

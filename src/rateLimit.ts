@@ -18,7 +18,10 @@ export const LIMITS = {
     perIpPerMinute: envNumber('LIMIT_PER_IP_PER_MINUTE', 3),
     perIpPerDay: envNumber('LIMIT_PER_IP_PER_DAY', 10),
     globalPerDay: envNumber('DAILY_RECOMMEND_LIMIT', 30),
-    maxPromptLength: envNumber('MAX_PROMPT_LENGTH', 500)
+    maxPromptLength: envNumber('MAX_PROMPT_LENGTH', 500),
+    // Sistem düzenleme öneriden ucuzdur (en fazla yeni parçanın fiyat araması), sınırı da daha geniştir
+    editPerIpPerMinute: envNumber('LIMIT_EDIT_PER_IP_PER_MINUTE', 15),
+    editGlobalPerDay: envNumber('DAILY_EDIT_LIMIT', 200)
 };
 
 interface Window {
@@ -88,5 +91,25 @@ export function recommendLimiter(req: Request, res: Response<ErrorResponse>, nex
     perIpMinute.hit(ip, now);
     perIpDay.hit(ip, now);
     globalDay.hit('global', now);
+    next();
+}
+
+const editPerIpMinute = new FixedWindowCounter(LIMITS.editPerIpPerMinute, MINUTE_MS);
+const editGlobalDay = new FixedWindowCounter(LIMITS.editGlobalPerDay, DAY_MS);
+
+// POST /api/edit-build: yeni parçanın canlı fiyatı yapay zekâ aramasıyla bulunabildiği için sınırlanır
+export function editLimiter(req: Request, res: Response<ErrorResponse>, next: NextFunction) {
+    const ip = req.ip ?? 'unknown';
+    const now = Date.now();
+
+    if (!editGlobalDay.canHit('global', now)) {
+        return res.status(429).json({ error: "Sistem bugünkü düzenleme sınırına ulaştı. Lütfen yarın tekrar deneyin." });
+    }
+    if (!editPerIpMinute.canHit(ip, now)) {
+        return res.status(429).json({ error: "Çok hızlı düzenleme yapıyorsunuz. Lütfen bir dakika bekleyin." });
+    }
+
+    editPerIpMinute.hit(ip, now);
+    editGlobalDay.hit('global', now);
     next();
 }

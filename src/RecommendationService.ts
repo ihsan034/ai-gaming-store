@@ -79,7 +79,8 @@ export class RecommendationService {
             price_overrides: build.priceMap(),
             is_full_system: build.isFullSystem,
             missing_categories: [...build.missingCategories],
-            warnings: final.violations.map(v => v.message)
+            warnings: final.violations.map(v => v.message),
+            budget_tl: budget
         };
     }
 
