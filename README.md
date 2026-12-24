@@ -9,6 +9,7 @@ Türkiye pazarına özel, yapay zeka destekli PC bileşeni öneri platformu. Kul
 - **İki Aşamalı API Çağrısı:** İlk aşamada bileşen önerisi, ikinci aşamada fiyat doğrulama ve güncelleme yapılıyor
 - **Hata Toleransı:** Quota hatalarına karşı retry (yeniden deneme) mekanizması ve negatif/boş fiyat değerlerine karşı doğrulama mantığı
 - **Sunucu Taraflı Doğrulama:** Önerilen sistem soket, bellek tipi, güç kaynağı, soğutucu ve bütçe kurallarından geçirilir; bulunan uyarılar kullanıcıya gösterilir
+- **Sistem Düzenleme (API):** Önerilen sistemde parça değiştirilir, eklenir, çıkarılır ve işlemler geri alınır (`POST /api/edit-build`); toplam ve uyarılar yeni bir öneri istenmeden yeniden hesaplanır
 
 ## 🛠️ Kullanılan Teknolojiler
 
@@ -57,6 +58,8 @@ Gemini kredisini korumak için öneri isteği sınırlandırılır. Varsayılanl
 | `LIMIT_PER_IP_PER_MINUTE` | 3 | Bir IP'nin dakikadaki öneri isteği |
 | `LIMIT_PER_IP_PER_DAY` | 10 | Bir IP'nin günlük öneri isteği |
 | `DAILY_RECOMMEND_LIMIT` | 30 | Tüm kullanıcılar için günlük toplam öneri isteği |
+| `LIMIT_EDIT_PER_IP_PER_MINUTE` | 15 | Bir IP'nin dakikadaki sistem düzenleme isteği |
+| `DAILY_EDIT_LIMIT` | 200 | Tüm kullanıcılar için günlük toplam düzenleme isteği |
 | `MAX_PROMPT_LENGTH` | 500 | Mesajın en fazla karakter sayısı |
 
 > **Canlı sitedeki (Render) güncel ayarlar** (23.11.2026): `LIMIT_PER_IP_PER_MINUTE=6`, `LIMIT_PER_IP_PER_DAY=20`, `DAILY_RECOMMEND_LIMIT=80`. `MAX_PROMPT_LENGTH` tanımlı değildir, varsayılan 500 geçerlidir. Yukarıdaki tablo, ortam değişkeni verilmediğinde kodun kullandığı varsayılanlardır.
@@ -73,6 +76,7 @@ src/
   pricing/     Strategy (katalog fiyatı / canlı fiyat)
   builder/     Builder (PCBuild, Director'lar)
   validation/  Chain of Responsibility (uyumluluk ve bütçe kuralları)
+  editing/     Command ve Factory Method (önerilen sistemi düzenleme, geri alma)
   products.ts  Ürün kataloğu
   rateLimit.ts IP başına ve günlük toplam istek sınırları
 public/        Arayüz (HTML, CSS, JavaScript)
@@ -83,12 +87,12 @@ dist/          Derlenmiş çıktı (npm run build ile oluşur, Git'e eklenmez)
 ## 📚 Dokümanlar
 
 - [KURULUM.md](KURULUM.md): kurulum, ortam değişkenleri, kredisiz (mock) mod, yayın
-- [TASARIM-KALIPLARI.md](TASARIM-KALIPLARI.md): kullanılan 6 tasarım kalıbı, çözdükleri problemler ve sınıf diyagramları
+- [TASARIM-KALIPLARI.md](TASARIM-KALIPLARI.md): kullanılan 8 tasarım kalıbı, çözdükleri problemler ve sınıf diyagramları
 - [TEST.md](TEST.md): testlerin çalıştırılması ve kapsamı
 
 ## 🏛️ Tasarım Kalıpları (EBLG443)
 
-Proje, Tasarım Kalıpları dersinin dönem projesidir. Altı GoF kalıbı kullanılmıştır; kodda her rol `[Kalıp: ...]` yorumuyla işaretlidir. Ayrıntılar, UML diyagramları, değerlendirilen alternatifler ve bedeller [TASARIM-KALIPLARI.md](TASARIM-KALIPLARI.md) içindeki Kalıp Haritası'ndadır.
+Proje, Tasarım Kalıpları dersinin dönem projesidir. Sekiz GoF kalıbı kullanılmıştır (Command ve Factory Method, Proje Değişikliği 1 ile eklendi); kodda her rol `[Kalıp: ...]` yorumuyla işaretlidir. Ayrıntılar, UML diyagramları, değerlendirilen alternatifler ve bedeller [TASARIM-KALIPLARI.md](TASARIM-KALIPLARI.md) içindeki Kalıp Haritası'ndadır.
 
 | Kalıp | Nerede | Ne için |
 | --- | --- | --- |
@@ -98,6 +102,8 @@ Proje, Tasarım Kalıpları dersinin dönem projesidir. Altı GoF kalıbı kulla
 | Decorator | `src/ai/RetryingLLMClient.ts`, `LoggingLLMClient.ts` | Yeniden deneme ve loglamayı iç mantığa dokunmadan ekler |
 | Chain of Responsibility | `src/validation/` | Uyumluluk ve bütçe kurallarını zincirleme denetler |
 | Strategy | `src/pricing/` | Fiyat kaynağını (katalog veya canlı) değiştirilebilir yapar |
+| Command | `src/editing/` (`BuildCommand`, `BuildEditor`, `EditableBuild`) | Sistemdeki her düzenlemeyi geri alınabilir bir nesne yapar |
+| Factory Method | `src/editing/CommandCreator.ts` ve alt sınıfları | Düzenleme isteğini denetleyip uygun komutu üretir |
 
 ## 📖 Kullanılan Kütüphaneler ve Dış Kaynaklar
 
@@ -118,7 +124,7 @@ Proje, Tasarım Kalıpları dersinin dönem projesidir. Altı GoF kalıbı kulla
 
 Bu projenin geliştirilmesinde yapay zekâ kod asistanı **Claude** (Anthropic, Claude Code aracıyla) kullanılmıştır. Asistanla yapılan işler:
 
-- Tasarım kalıplarının uygulanması (`src/ai/`, `src/pricing/`, `src/builder/`, `src/validation/`) ve `server.ts`'in bu yapıya göre yeniden düzenlenmesi
+- Tasarım kalıplarının uygulanması (`src/ai/`, `src/pricing/`, `src/builder/`, `src/validation/`, `src/editing/`) ve `server.ts`'in bu yapıya göre yeniden düzenlenmesi
 - Otomatik testler (`test/`)
 - Dokümanlar (`TASARIM-KALIPLARI.md`, `TEST.md`, `KURULUM.md` ve bu README)
 - Önceki aşamalarda hata ayıklama, ölçümler ve katalog güncellemeleri

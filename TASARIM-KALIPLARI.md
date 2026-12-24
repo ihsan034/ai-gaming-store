@@ -1,6 +1,6 @@
 # Tasarım Kalıpları
 
-AI-PC Builder'da altı GoF kalıbı kullanılmıştır (her gruptan iki tane). Bu belge her kalıbın **hangi problemi çözdüğünü**, **hangi sınıflarla uygulandığını** ve **nasıl test edildiğini** gösterir. Kodda her rol, ilgili sınıfın başında `[Kalıp: ...]` yorumuyla işaretlidir.
+AI-PC Builder'da sekiz GoF kalıbı kullanılmıştır (üç yaratımsal, iki yapısal, üç davranışsal). İlk altısı dönem projesiyle, Command ve Factory Method ise "Proje Değişikliği 1" ile eklenmiştir (bkz. [Proje Değişikliği 1](#proje-değişikliği-1--önerilen-sistemi-düzenleme)). Bu belge her kalıbın **hangi problemi çözdüğünü**, **hangi sınıflarla uygulandığını** ve **nasıl test edildiğini** gösterir. Kodda her rol, ilgili sınıfın başında `[Kalıp: ...]` yorumuyla işaretlidir.
 
 ## Çözülen problemler
 
@@ -11,6 +11,7 @@ Kalıplar uygulanmadan önce kodun büyük kısmı tek bir 390 satırlık `serve
 | **Model çıktısı doğrulanmıyordu.** Uyumluluk ve bütçe kontrolü yapay zekâya bırakılmıştı; bir testte 30.000 TL bütçeye 43.249 TL'lik, güç kaynağı olmayan bir sistem önerilmişti. | Chain of Responsibility, Builder |
 | **Gemini'ye sıkı bağımlılık.** SDK doğrudan çağrılıyordu; model değiştirmek veya kredi harcamadan test yazmak mümkün değildi. | Adapter, Abstract Factory |
 | **Kurallar tek rotaya gömülüydü.** Fiyatlama, yeniden deneme ve loglama yaklaşık 100 satırlık tek bir işleyicideydi. | Decorator, Strategy |
+| **Öneri değiştirilemiyordu** (Proje Değişikliği 1). Tek bir parçayı değiştirmek isteyen kullanıcı yeni bir öneri istemek zorundaydı: bu yeni bir ücretli yapay zekâ çağrısıydı ve bütün sistem değişebiliyordu. | Command, Factory Method |
 
 ## Özet tablo
 
@@ -18,16 +19,18 @@ Kalıplar uygulanmadan önce kodun büyük kısmı tek bir 390 satırlık `serve
 |---|---|---|---|
 | Yaratımsal | Abstract Factory | [`AIProviderFactory`](src/ai/AIProviderFactory.ts), [`GeminiProviderFactory`](src/ai/GeminiProviderFactory.ts), [`MockProviderFactory`](src/ai/MockProviderFactory.ts) | [`factory.test.ts`](test/factory.test.ts) |
 | Yaratımsal | Builder | [`PCBuildBuilder`](src/builder/PCBuildBuilder.ts), [`FullSystemDirector`, `PartsOnlyDirector`](src/builder/directors.ts), [`PCBuild`](src/builder/PCBuild.ts) | [`builder.test.ts`](test/builder.test.ts) |
+| Yaratımsal | Factory Method | [`CommandCreator`](src/editing/CommandCreator.ts), [`ReplaceCommandCreator`](src/editing/ReplaceCommandCreator.ts), [`AddCommandCreator`](src/editing/AddCommandCreator.ts), [`RemoveCommandCreator`](src/editing/RemoveCommandCreator.ts) | [`commandCreator.test.ts`](test/commandCreator.test.ts) |
 | Yapısal | Adapter | [`LLMClient`](src/ai/LLMClient.ts), [`GeminiClientAdapter`](src/ai/GeminiClientAdapter.ts) | [`adapter.test.ts`](test/adapter.test.ts) |
 | Yapısal | Decorator | [`RetryingLLMClient`](src/ai/RetryingLLMClient.ts), [`LoggingLLMClient`](src/ai/LoggingLLMClient.ts) | [`decorators.test.ts`](test/decorators.test.ts) |
 | Davranışsal | Chain of Responsibility | [`CompatibilityRule`](src/validation/CompatibilityRule.ts), `SocketMatchRule`, `MemoryTypeRule`, `PsuWattageRule`, `CoolerRule`, `BudgetRule` ([`src/validation/`](src/validation)) | [`validation.test.ts`](test/validation.test.ts) |
 | Davranışsal | Strategy | [`PricingStrategy`](src/pricing/PricingStrategy.ts), [`CatalogPricing`](src/pricing/CatalogPricing.ts), [`LivePricing`](src/pricing/LivePricing.ts) | [`pricing.test.ts`](test/pricing.test.ts) |
+| Davranışsal | Command | [`BuildCommand`](src/editing/BuildCommand.ts), [`ReplacePartCommand`](src/editing/ReplacePartCommand.ts), [`AddPartCommand`](src/editing/AddPartCommand.ts), [`RemovePartCommand`](src/editing/RemovePartCommand.ts), [`BuildEditor`](src/editing/BuildEditor.ts), [`EditableBuild`](src/editing/EditableBuild.ts) | [`editing.test.ts`](test/editing.test.ts), [`editBuild.test.ts`](test/editBuild.test.ts) |
 
-Kalıpları birbirine bağlayan sınıf [`RecommendationService`](src/RecommendationService.ts), bağlama işinin yapıldığı yer ise [`composition.ts`](src/composition.ts).
+Öneri akışında kalıpları birbirine bağlayan sınıf [`RecommendationService`](src/RecommendationService.ts), düzenleme akışında [`EditBuildService`](src/editing/EditBuildService.ts), bağlama işinin yapıldığı yer ise [`composition.ts`](src/composition.ts).
 
 ## Kalıp Haritası
 
-Her kalıp için çözülen problem, katılımcı roller ve onları karşılayan sınıflar, değerlendirilen alternatif tasarım ve seçilen çözümün bedeli. UML sınıf diyagramları aşağıdaki kalıp bölümlerinde, sıralama diyagramı "Bir öneri isteğinin yolu" bölümündedir.
+Her kalıp için çözülen problem, katılımcı roller ve onları karşılayan sınıflar, değerlendirilen alternatif tasarım ve seçilen çözümün bedeli. UML sınıf diyagramları aşağıdaki kalıp bölümlerinde, sıralama diyagramları "Bir öneri isteğinin yolu" ve "Bir düzenleme isteğinin yolu" bölümlerindedir.
 
 | Kalıp | Çözülen problem | Katılımcı roller ve karşılayan sınıflar | Değerlendirilen alternatif | Seçilen çözümün bedeli |
 |---|---|---|---|---|
@@ -37,6 +40,8 @@ Her kalıp için çözülen problem, katılımcı roller ve onları karşılayan
 | **Decorator** | Yeniden deneme ve loglama iş mantığının içine gömülüydü | Component: `LLMClient`<br>ConcreteComponent: `GeminiClientAdapter`, `MockLLMClient`<br>ConcreteDecorator: `RetryingLLMClient`, `LoggingLLMClient` (ortak soyut Decorator sınıfı yok, ikisi doğrudan `LLMClient`'ı uygular)<br>Client: `GeminiProviderFactory` zinciri kurar | Kalıtım (`RetryingGeminiClient extends GeminiClientAdapter`): Logging ile Retry kombinasyonları sınıf sayısını patlatır; ya da retry kodunu adaptörün içine gömmek | Zincir sırası önemli (Logging dışta, Retrying içte). Her dekoratör arayüzün tüm metotlarını sarmalamalı (şimdilik tek metot). Çağrı yığını uzar, hata ayıklamak biraz zorlaşır |
 | **Chain of Responsibility** | Uyumluluk ve bütçe sunucuda hiç denetlenmiyordu | Handler: `CompatibilityRule` (soyut sınıf)<br>ConcreteHandler: `SocketMatchRule`, `MemoryTypeRule`, `PsuWattageRule`, `CoolerRule`, `BudgetRule`<br>Client: `createValidationChain`, `RecommendationService` | Kural listesi üzerinde döngü (`rules.forEach(...)`) | Bizim zincirde tüm halkalar çalışıp ihlalleri topluyor; klasik CoR'daki "ilk uygun halka işi alıp durur" özelliği kullanılmıyor, bu yüzden davranış bir kural listesi döngüsünden farksız. Kalıp, kuralların bağımsız halkalar olarak eklenip çıkarılabilmesi ve ileride "kritik hatada zinciri kes" gibi bir davranışın eklenebilmesi için seçildi |
 | **Strategy** | "Bir ürünün bugünkü fiyatı" tek bir yerde sabitlenmişti | Strategy: `PricingStrategy`<br>ConcreteStrategy: `CatalogPricing`, `LivePricing`<br>Context: `RecommendationService`<br>Client: `composition.ts` stratejiyi seçer | `if (mode === 'live')` dalları ya da bir fonksiyon (lambda) | Bir arayüz ve iki sınıf. `LivePricing` önbellek durumunu tuttuğu için tek örnek yaşatılmalı. Strateji yalnızca sunucu başlarken seçilir, istek başına değil |
+| **Command** | Kullanıcı önerilen sistemi parça parça düzenleyip vazgeçince geri alabilmeli; her işlem nasıl geri alınacağını bilmeli | Command: `BuildCommand`<br>ConcreteCommand: `ReplacePartCommand`, `AddPartCommand`, `RemovePartCommand`<br>Invoker: `BuildEditor`<br>Receiver: `EditableBuild`<br>Client: `EditBuildService` | Memento: her işlemden önce parça listesinin tamamının kopyasını saklamak. Liste küçük (en fazla 15 parça) olduğu için bu da çalışırdı ve daha az sınıf isterdi | Üç işlem için bir arayüz ve beş sınıf. Her komut kendi `undo`'sunu doğru yazmak zorunda; yanlış yazılırsa geçmişin tamamı bozulur. Karşılığında her işlemin bir açıklaması (`description`) olur ve kullanıcıya işlem geçmişi gösterilebilir. İleri alma (redo) eklenmedi |
+| **Factory Method** | HTTP'den gelen, tipi güvenilmeyen düzenleme isteğinden doğru komut üretilmeli; her işlemin denetimi farklı | Creator: `CommandCreator` (`createCommand` fabrika metodu)<br>ConcreteCreator: `ReplaceCommandCreator`, `AddCommandCreator`, `RemoveCommandCreator`<br>Product: `BuildCommand`<br>ConcreteProduct: üç komut sınıfı<br>Client: `EditBuildService` | Tek bir fonksiyonda `switch (action)` (Simple Factory); ya da üretimi komutların kurucusuna koymak (komutlar o zaman HTTP isteğini ve kataloğu bilmek zorunda kalırdı) | Her işlem için bir komut sınıfına ek olarak bir oluşturucu sınıfı: paralel iki sınıf ağacı. Üç işlem için `switch` daha kısa olurdu. Hangi oluşturucunun kullanılacağı yine `EditBuildService` içindeki bir eşleme tablosundan seçilir |
 
 ## Bir öneri isteğinin yolu
 
@@ -78,6 +83,36 @@ sequenceDiagram
     V-->>S: ihlaller
     S-->>A: RecommendResponse
     A-->>T: JSON yanıt
+```
+
+## Bir düzenleme isteğinin yolu
+
+Önerilen sistemi düzenlemek için `POST /api/edit-build` kullanılır. Bu yolda **öneri istenmez**: yapay zekâdan yeni bir sistem gelmez, yalnızca `PRICING_MODE=live` iken fiyatı önbellekte olmayan parça için fiyat araması yapılabilir.
+
+```mermaid
+sequenceDiagram
+    participant T as Tarayıcı
+    participant S as EditBuildService (Client)
+    participant F as CommandCreator (Creator)
+    participant E as BuildEditor (Invoker)
+    participant K as BuildCommand
+    participant B as EditableBuild (Receiver)
+    T->>S: POST /api/edit-build (action, partId, newPartId)
+    alt replace, add veya remove
+        S->>F: create(build, istek)
+        F->>F: createCommand() alt sınıfta çalışır
+        F-->>S: komut (henüz çalışmadı)
+        S->>E: run(komut)
+        E->>K: execute()
+        K->>B: replacePart / addPart / removePart
+        E->>E: komutu geçmişe yazar
+    else undo
+        S->>E: undo()
+        E->>K: son komutun undo() metodu
+        K->>B: ters işlem
+    end
+    Note over S: Fiyat (Strategy), PCBuild (Builder) ve uyarılar (Chain of Responsibility) yeniden hesaplanır
+    S-->>T: ürünler, toplam, warnings, history, can_undo
 ```
 
 ## 1. Abstract Factory — sağlayıcı ailesi
@@ -237,8 +272,106 @@ classDiagram
 
 **Değişime dayanıklılık:** Kampanya fiyatı gibi yeni bir kaynak = yeni bir strateji sınıfı.
 
+## Proje Değişikliği 1 — önerilen sistemi düzenleme
+
+**Özellik:** Kullanıcı önerilen sistemde bir parçayı aynı kategoriden başka bir ürünle değiştirebilir, parça ekleyebilir, parça çıkarabilir ve son işlemden başlayarak geri alabilir. Her işlemden sonra toplam fiyat ve uyarılar yeniden hesaplanır.
+
+**Mevcut tasarıma etkisi:** Yeni kod `src/editing/` klasöründedir. `PricingStrategy`, Builder ve doğrulama zinciri **değiştirilmeden** yeniden kullanıldı. Mevcut dosyalardaki değişiklikler: `app.ts` (yeni rota), `composition.ts` (iki servis aynı fiyat stratejisini, dolayısıyla aynı önbelleği paylaşır), `rateLimit.ts` (düzenlemenin kendi sınırları), `server.ts`, `types.ts` ve öneri yanıtına eklenen `budget_tl` alanı.
+
+### 7. Command — düzenleme ve geri alma
+
+**Problem:** Değiştirme, ekleme ve çıkarma farklı işlemlerdir ve her birinin geri alınışı farklıdır. İşlem doğrudan listeye uygulansaydı, geri almak için neyin değiştiği bilinemezdi.
+
+**Çözüm:** Her işlem `execute()` ve `undo()` bilen bir nesnedir ve geri almak için gereken bilgiyi kendi içinde saklar: `ReplacePartCommand` eski parçayı, `RemovePartCommand` parçanın listedeki eski sırasını. `BuildEditor` komutları çalıştırıp geçmişte tutar ama hangi komutun ne yaptığını bilmez. Parça listesini asıl değiştiren sınıf `EditableBuild`'dir. Hata veren komut geçmişe yazılmaz.
+
+```mermaid
+classDiagram
+    class EditBuildService {
+        <<Client>>
+        +edit(request) EditBuildResponse
+    }
+    class BuildEditor {
+        <<Invoker>>
+        -history
+        +run(command)
+        +undo() BuildCommand
+        +canUndo
+        +descriptions
+    }
+    class BuildCommand {
+        <<interface>>
+        +description
+        +execute()
+        +undo()
+    }
+    class ReplacePartCommand {
+        -oldPart
+        -newPart
+    }
+    class AddPartCommand {
+        -part
+    }
+    class RemovePartCommand {
+        -part
+        -removedAt
+    }
+    class EditableBuild {
+        <<Receiver>>
+        +parts
+        +has(productId)
+        +replacePart(oldId, newPart)
+        +addPart(part, index)
+        +removePart(productId)
+    }
+    EditBuildService --> BuildEditor : komutu verir
+    BuildEditor o--> BuildCommand : geçmiş
+    BuildCommand <|.. ReplacePartCommand
+    BuildCommand <|.. AddPartCommand
+    BuildCommand <|.. RemovePartCommand
+    ReplacePartCommand --> EditableBuild
+    AddPartCommand --> EditableBuild
+    RemovePartCommand --> EditableBuild
+```
+
+### 8. Factory Method — istekten komut üretmek
+
+**Problem:** İstek dışarıdan gelir ve tipine güvenilmez (`partId` boş, yazı ya da katalogda olmayan bir numara olabilir). Her işlemin denetimi de farklıdır: değiştirmede kategoriler aynı olmalı, eklemede ürün sistemde zaten bulunmamalı, çıkarmada sistemde en az bir parça kalmalıdır.
+
+**Çözüm:** `CommandCreator` ortak adımları tutar (istek biçimi, ürünü katalogda ve sistemde bulma) ve soyut `createCommand()` metodunu çağırır. Hangi komutun hangi denetimle üretileceğine alt sınıflar karar verir. Hatalı istek `EditRequestError` verir ve kullanıcıya HTTP 400 olarak döner. Oluşturucu komutu yalnızca üretir, çalıştırmaz.
+
+```mermaid
+classDiagram
+    class CommandCreator {
+        <<abstract>>
+        +create(build, request) BuildCommand
+        #createCommand(build, request)* BuildCommand
+        #productFromCatalog(id) Product
+        #partInBuild(build, id) Product
+    }
+    class BuildCommand {
+        <<interface>>
+    }
+    CommandCreator <|-- ReplaceCommandCreator
+    CommandCreator <|-- AddCommandCreator
+    CommandCreator <|-- RemoveCommandCreator
+    CommandCreator ..> BuildCommand
+    BuildCommand <|.. ReplacePartCommand
+    BuildCommand <|.. AddPartCommand
+    BuildCommand <|.. RemovePartCommand
+    ReplaceCommandCreator ..> ReplacePartCommand : üretir
+    AddCommandCreator ..> AddPartCommand : üretir
+    RemoveCommandCreator ..> RemovePartCommand : üretir
+```
+
+**Abstract Factory'den farkı:** `AIProviderFactory` birbirine bağlı iki ürünü (öneri ve fiyat istemcisi) aynı aileden üretir. `CommandCreator` tek ürün üretir ve değişen tek adımı alt sınıfa bırakır.
+
+**Değişime dayanıklılık (iki kalıp birlikte):** Yeni bir işlem türü = yeni bir komut sınıfı + yeni bir oluşturucu + `EditBuildService` içindeki eşleme tablosuna bir satır. `BuildEditor`, `CommandCreator` ve diğer komutlar değişmez.
+
 ## Sınırlar
 
+- **Düzenleme oturumları sunucunun belleğindedir:** 2 saat kullanılmayan oturum silinir, en fazla 500 oturum tutulur ve sunucu yeniden başlarsa geri alma geçmişi kaybolur. İstekle birlikte ekrandaki parçalar da gönderilirse düzenleme yeni bir oturumla sürer, ama eski işlemler artık geri alınamaz.
+- Düzenleme uyumsuz bir parçayı **engellemez**, yalnızca uyarır (ör. DDR4 anakarta DDR5 bellek). Aynı üründen ikinci bir adet eklenemez ve bir sistemde en fazla 15 parça olabilir.
+- Düzenleme yalnızca sahte sağlayıcıyla denendi; canlı fiyatla (gerçek Gemini) denenmedi. Arayüzde henüz düğmesi yoktur, şimdilik yalnızca `POST /api/edit-build` ile kullanılır.
 - Doğrulama zinciri ihlalleri **uyarı olarak bildirir**; sistemi kendisi düzeltmez. Tek istisna bütçedir: toplam bütçeyi %10'dan fazla aşarsa servis yapay zekâdan **bir kez** düzeltme ister. Uyumluluk ihlalleri (soket, bellek, güç kaynağı, soğutucu) için böyle bir yeniden sorma yoktur.
 - Aykırı fiyat koruması "kaç mağazada görünüyor" bilgisinde modelin kendi bildirimine dayanır. Koruma devreye girince o parça katalog fiyatıyla hesaplanır; ürün piyasada gerçekten pahalıysa toplam düşük görünebilir. Bu yeni doğrulama ve düzeltme istekleri bu dalda yalnızca sahte sağlayıcıyla test edilmiştir.
 - Gerçek sağlayıcı yalnızca Gemini'dir; ikinci bir sağlayıcı (ör. başka bir model) eklenmemiştir. Mimari bunu bir fabrika ve bir adaptörle mümkün kılar.

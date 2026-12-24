@@ -17,7 +17,7 @@ Testler Node.js'in yerleşik test çalıştırıcısını (`node:test`) ve `tsx`
 
 ## Kapsam
 
-Toplam 110 test, 8 dosya:
+Toplam 154 test, 11 dosya:
 
 | Dosya | Test | Neyi doğrular |
 |---|---|---|
@@ -28,11 +28,14 @@ Toplam 110 test, 8 dosya:
 | [`builder.test.ts`](test/builder.test.ts) | 9 | Builder: tekrar eden ürünün atılması, toplam fiyat, tam sistem ve eksik kategori tespiti, dahili grafik istisnası, Director seçimi, `PCBuild`'in değişmezliği |
 | [`validation.test.ts`](test/validation.test.ts) | 20 | Chain of Responsibility: her kuralın ayrı testi (soket, bellek tipi, güç kaynağı, soğutucu kademeleri), bütçe kuralı (%3 tolerans payı, sıfır ve geçersiz tolerans, uyarı mesajı, %10 düzeltme eşiği), zincirin ihlalleri birlikte toplaması, yeni halka eklenebilmesi |
 | [`recommendation.test.ts`](test/recommendation.test.ts) | 33 | Kalıpların birlikte çalıştığı servis ve HTTP testleri: yanıt alanları, geçersiz ID'ler, bütçe ve uyumluluk uyarıları, bozuk JSON, kod bloğuna sarılı JSON, fiyat araması çökünce yedek, hata kodu çevirisi (429, 503, 400, 500), gerçek Express uygulamasına istek; bütçe düzeltmesi (yalnızca %10'dan fazla aşımda, kabul ve ret koşulları, hata, kapatma) ve 28.11 olayının uçtan uca yeniden üretimi |
+| [`editing.test.ts`](test/editing.test.ts) | 15 | Command: parça değiştirme, ekleme ve çıkarma, her komutun geri alınması, çıkarılan parçanın eski sırasına dönmesi, komutun iki kez çalıştırılamaması, art arda işlemlerin ters sırayla geri alınınca ilk sistemi vermesi |
+| [`commandCreator.test.ts`](test/commandCreator.test.ts) | 15 | Command (Invoker) ve Factory Method: geçmiş ve geri alma, hata veren komutun geçmişe yazılmaması; istekten doğru komutun üretilmesi, farklı kategori, katalogda olmayan ürün, sistemde olan ürün ve son parça için hata |
+| [`editBuild.test.ts`](test/editBuild.test.ts) | 14 | Düzenleme servisi ve HTTP: toplamın ve uyarıların yeniden hesaplanması, oturumların birbirini etkilememesi, süre ve sayı sınırları, önerideki canlı fiyatların yeniden aranmaması, hatalı istekte 400, dakikalık sınır |
 | [`rateLimit.test.ts`](test/rateLimit.test.ts) | 5 | İstek sınırlayıcı: geçersiz mesajın günlük hakkı tüketmemesi, uzun mesaj, dakikalık sınır, IP'lerin birbirini etkilememesi |
 
 ## Testlerin gerçekten bir şeyi denetlediğinin kontrolü
 
-Geliştirme sırasında dört davranış bilerek bozuldu ve ilgili testlerin başarısız olduğu görüldü, sonra kod geri yüklendi:
+Geliştirme sırasında aşağıdaki sekiz davranış teker teker bilerek bozuldu ve ilgili testlerin başarısız olduğu görüldü, sonra kod geri yüklendi:
 
 | Bozulan davranış | Başarısız olan test |
 |---|---|
@@ -40,6 +43,12 @@ Geliştirme sırasında dört davranış bilerek bozuldu ve ilgili testlerin ba�
 | Fiyat kaynağı doğrulamasının kapatılması | `LivePricing: kaynağı arama sonucu olmayan (uydurma) fiyatı reddedip katalog fiyatına düşer` |
 | Dahili grafik istisnasının kaldırılması | `FullSystemDirector: dahili grafikli işlemcide ekran kartı zorunlu değildir` |
 | Bütçe düzeltmesinin %10 yerine her bütçe uyarısında (%3) tetiklenmesi | `Bütçe: %3-%10 arası küçük aşımda düzeltme istenmez, sistem korunur ve yalnızca uyarı verilir` |
+| Çıkarılan parçanın geri alınınca eski sırasına değil sona konması | `RemovePartCommand: execute parçayı çıkarır, undo aynı sıraya geri koyar` (toplam 6 test) |
+| `BuildEditor.undo()` içinde komutun `undo()` metodunun çağrılmaması | `BuildEditor: komutu çalıştırır, geçmişe yazar ve son komutu geri alır` (toplam 8 test) |
+| Değiştirmede kategori denetiminin kaldırılması | `ReplaceCommandCreator: farklı kategoriden ürünle değiştirme EditRequestError verir` (toplam 2 test) |
+| Son parçanın çıkarılmasını engelleyen denetimin kaldırılması | `RemoveCommandCreator: sistemde olmayan parça ve son parça çıkarılamaz` |
+
+Son dört satır 24 Aralık 2026'da, düzenleme özelliği için yapıldı.
 
 ## Uçtan uca elle kontrol (kredisiz)
 
@@ -51,6 +60,18 @@ npm run dev
 ```
 
 `http://localhost:5000` açılıp bir mesaj gönderildiğinde sabit, uyumlu 8 parçalık demo sistemi gelir; 8 ürün kartı ve toplam fiyat görünür. Bu kontrol 22 Kasım 2026'da yapıldı (sunucu derlenmiş hâliyle çalıştırıldı, tarayıcıda 8 kart ve toplam fiyat doğrulandı).
+
+### Sistem düzenleme
+
+22 Aralık 2026'da sunucu sahte sağlayıcıyla çalıştırıldı ve `POST /api/edit-build` elle denendi:
+
+| Adım | Toplam | Sonuç |
+|---|---|---|
+| Öneri alındı | 52.592 TL | |
+| SSD değiştirildi | 68.100 TL | Yalnızca SSD değişti |
+| Bellek DDR5 ile değiştirildi | 74.674 TL | Uyumluluk uyarıları geldi |
+| İki kez geri alındı | 52.592 TL | İlk sisteme dönüldü |
+| Üçüncü kez geri alındı | | "Geri alınacak bir işlem yok." hatası |
 
 ## Gerçek Gemini ile tek istek (elle)
 
@@ -70,5 +91,6 @@ Bu, `GeminiClientAdapter`'ın gerçek SDK ile çalıştığını (JSON yanıt, G
 ## Kapsam dışı olanlar
 
 - **Gerçek Gemini çağrıları:** Otomatik testlerde `GeminiClientAdapter` yalnızca sahte bir SDK nesnesiyle denenir. Adaptörde ya da sistem talimatında bir değişiklik yapılırsa yukarıdaki gibi tek bir gerçek istekle (yaklaşık 4 TL) elle yeniden denenmelidir.
+- **Canlı fiyatla düzenleme:** `POST /api/edit-build` gerçek Gemini fiyat aramasıyla denenmedi, yalnızca sahte sağlayıcıyla denendi.
 - **Tarayıcı arayüzü:** `public/script.js` için otomatik test yoktur; arayüz elle denenmiştir.
 - **Yük ve performans:** Yanıt süresi ve maliyet ölçümleri gerçek isteklerle elle yapılmıştır, otomatik test değildir.

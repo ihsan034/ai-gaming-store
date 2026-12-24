@@ -48,6 +48,8 @@ Hepsi `.env` dosyasına (ya da Render'da ortam değişkeni olarak) yazılır.
 | `LIMIT_PER_IP_PER_MINUTE` | `3` | Bir IP'nin dakikadaki öneri isteği |
 | `LIMIT_PER_IP_PER_DAY` | `10` | Bir IP'nin günlük öneri isteği |
 | `DAILY_RECOMMEND_LIMIT` | `30` | Tüm kullanıcılar için günlük toplam öneri isteği |
+| `LIMIT_EDIT_PER_IP_PER_MINUTE` | `15` | Bir IP'nin dakikadaki sistem düzenleme isteği (`/api/edit-build`). Öneri sınırından ayrı sayılır |
+| `DAILY_EDIT_LIMIT` | `200` | Tüm kullanıcılar için günlük toplam düzenleme isteği |
 | `MAX_PROMPT_LENGTH` | `500` | Mesajın en fazla karakter sayısı |
 
 Yukarıdaki değerler, ortam değişkeni verilmediğinde kodun kullandığı **varsayılanlardır**. Canlı sitede (Render) şu an (23.11.2026) `LIMIT_PER_IP_PER_MINUTE=6`, `LIMIT_PER_IP_PER_DAY=20` ve `DAILY_RECOMMEND_LIMIT=80` ayarlıdır; `MAX_PROMPT_LENGTH` tanımlı değildir, varsayılan 500 geçerlidir.
@@ -60,7 +62,7 @@ Gerçek yapay zekâ çağrısı yapmadan (anahtar gerekmeden, ücretsiz) denemek
 AI_PROVIDER=mock
 ```
 
-Bu modda her istek, sabit ve uyumlu 8 parçalık bir demo sistemiyle cevaplanır. Arayüzü ve sunucuyu denemek için kullanışlıdır. Ayrıca `PRICING_MODE=catalog` ile fiyat araması da kapatılabilir.
+Bu modda her istek, sabit ve uyumlu 8 parçalık bir demo sistemiyle cevaplanır; sistem düzenleme (`/api/edit-build`) de bu modda çalışır. Arayüzü ve sunucuyu denemek için kullanışlıdır. Ayrıca `PRICING_MODE=catalog` ile fiyat araması da kapatılabilir.
 
 ## Testler
 
@@ -94,6 +96,7 @@ src/
   pricing/                Strategy
   builder/                Builder
   validation/             Chain of Responsibility
+  editing/                Command, Factory Method (önerilen sistemi düzenleme)
 public/                   Arayüz (HTML, CSS, JavaScript)
 test/                     Otomatik testler
 ```
