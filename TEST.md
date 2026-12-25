@@ -73,6 +73,16 @@ npm run dev
 | İki kez geri alındı | 52.592 TL | İlk sisteme dönüldü |
 | Üçüncü kez geri alındı | | "Geri alınacak bir işlem yok." hatası |
 
+25 Aralık 2026'da aynı özellik tarayıcıdaki düğmelerle, yine sahte sağlayıcıyla denendi:
+
+| Denenen | Sonuç |
+|---|---|
+| SSD değiştir, DDR5 bellek seç, işlemciyi çıkar, işlemci ekle | Kartlar, toplam, uyarılar ve geçmiş her adımda yenilendi |
+| Dört kez "Geri Al" | İlk sisteme (52.592 TL) dönüldü, düğme pasif oldu |
+| "Çıkar"a art arda iki kez basmak | Tek istek gitti, tek parça çıktı |
+| Oturum silinmişken "Geri Al" | Anlaşılır hata; düzenlemeye yeni oturumla devam edilebildi |
+| Düzenleme sürerken yeni öneri istemek | Yeni öneri ekranda kaldı, eski düzenlemenin sonucu onu bozmadı |
+
 ## Gerçek Gemini ile tek istek (elle)
 
 22 Kasım 2026'da, kalıplar uygulandıktan sonra, derlenmiş sunucu gerçek Gemini sağlayıcısıyla (`AI_PROVIDER` varsayılanı) çalıştırıldı ve tek bir istek gönderildi: "40 bin TL ye oyun bilgisayari topla".
@@ -88,9 +98,33 @@ npm run dev
 
 Bu, `GeminiClientAdapter`'ın gerçek SDK ile çalıştığını (JSON yanıt, Google arama aracı, arama kaynaklarının okunması) gösterir. Tek istek olduğu için istatistiksel bir ölçüm değildir. Bu istekte yapay zekânın `budget_tl` alanını doğru doldurup doldurmadığı ayrıca doğrulanmadı; toplam bütçenin altında olduğu için bütçe uyarısı da çıkmadı.
 
+## Gerçek Gemini ile sistem düzenleme (elle)
+
+25 Aralık 2026'da sunucu gerçek Gemini ve canlı fiyatla çalıştırıldı, düzenleme tarayıcıdaki düğmelerle iki öneri üzerinde denendi.
+
+**1. "60 bin TL ye oyun bilgisayarı topla"** (yapay zekâ bütçeyi `budget_tl: 60000` olarak doğru okudu)
+
+| Adım | Toplam | Canlı fiyat araması | Sonuç |
+|---|---|---|---|
+| Öneri | 62.607 TL | 8 ürün | %4,3 aşım: yalnızca uyarı |
+| SSD: 512 GB → 2 TB | 81.317 TL | 1 ürün (7 fiyat önbellekten), 4,4 sn | Bütçe uyarısı güncellendi |
+| İşlemci: Ryzen 5 5600 → 7500F | 81.905 TL | 1 ürün, 4,2 sn | Soket ve bellek uyumsuzluğu uyarıları |
+| Kasa çıkarıldı | 78.526 TL | Yok, 0,1 sn | "Eksik parça" uyarısı |
+| Üç kez geri alındı | 62.607 TL | Yok, 0,1 sn | İlk sisteme dönüldü |
+
+**2. "sadece ekran kartı istiyorum, 35 bin TL"**
+
+| Adım | Toplam | Sonuç |
+|---|---|---|
+| Öneri | 29.999 TL | İlk seçim 44.520 TL çıktı; bütçe düzeltmesi çalıştı ve daha ucuz bir kart seçildi |
+| Tek parçayı çıkarma | 29.999 TL | "Sistemdeki son parça çıkarılamaz." |
+| Güç kaynağı eklendi | 33.638 TL | 1 ürünün fiyatı arandı |
+| Geri alındı | 29.999 TL | İlk hâline dönüldü |
+
+Düzenlemelerin hiçbirinde yapay zekâdan yeni öneri istenmedi; geri alma ve çıkarma hiç yapay zekâ çağrısı yapmadı.
+
 ## Kapsam dışı olanlar
 
 - **Gerçek Gemini çağrıları:** Otomatik testlerde `GeminiClientAdapter` yalnızca sahte bir SDK nesnesiyle denenir. Adaptörde ya da sistem talimatında bir değişiklik yapılırsa yukarıdaki gibi tek bir gerçek istekle (yaklaşık 4 TL) elle yeniden denenmelidir.
-- **Canlı fiyatla düzenleme:** `POST /api/edit-build` gerçek Gemini fiyat aramasıyla denenmedi, yalnızca sahte sağlayıcıyla denendi.
-- **Tarayıcı arayüzü:** `public/script.js` için otomatik test yoktur; arayüz elle denenmiştir.
+- **Tarayıcı arayüzü:** `public/script.js` ve `public/edit.js` için otomatik test yoktur; arayüz elle denenmiştir.
 - **Yük ve performans:** Yanıt süresi ve maliyet ölçümleri gerçek isteklerle elle yapılmıştır, otomatik test değildir.

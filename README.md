@@ -9,7 +9,7 @@ Türkiye pazarına özel, yapay zeka destekli PC bileşeni öneri platformu. Kul
 - **İki Aşamalı API Çağrısı:** İlk aşamada bileşen önerisi, ikinci aşamada fiyat doğrulama ve güncelleme yapılıyor
 - **Hata Toleransı:** Quota hatalarına karşı retry (yeniden deneme) mekanizması ve negatif/boş fiyat değerlerine karşı doğrulama mantığı
 - **Sunucu Taraflı Doğrulama:** Önerilen sistem soket, bellek tipi, güç kaynağı, soğutucu ve bütçe kurallarından geçirilir; bulunan uyarılar kullanıcıya gösterilir
-- **Sistem Düzenleme (API):** Önerilen sistemde parça değiştirilir, eklenir, çıkarılır ve işlemler geri alınır (`POST /api/edit-build`); toplam ve uyarılar yeni bir öneri istenmeden yeniden hesaplanır
+- **Sistem Düzenleme:** Önerilen sistemde parça değiştirilir, eklenir, çıkarılır ve işlemler geri alınır; toplam ve uyarılar yeni bir öneri istenmeden yeniden hesaplanır
 
 ## 🛠️ Kullanılan Teknolojiler
 

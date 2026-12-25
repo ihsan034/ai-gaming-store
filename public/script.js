@@ -87,6 +87,14 @@ async function handleSend() {
 
         // Gerçek fiyatları da renderProducts'a gönder
         renderProducts(data.recommended_product_ids, data.total_price, data.price_overrides || {}, data.is_full_system === true);
+        // Öneri artık düzenlenebilir (edit.js): parça değiştir, ekle, çıkar, geri al
+        startEditing(ids, data.budget_tl, data.missing_categories || []);
+
+        // Telefon ve tablette ürünler sohbetin altında kalır: klavyeyi kapatıp sonuçlara götür
+        if (ids.length > 0 && window.matchMedia('(max-width: 900px)').matches) {
+            userInput.blur();
+            document.querySelector('.recommendation-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
 
     } catch (error) {
         console.error("Hata:", error);
@@ -112,12 +120,12 @@ function appendMessage(text, className) {
 
 // --- ÖNERİLEN ÜRÜNLERİ DİNAMİK OLARAK BASMA ---
 // priceOverrides: { productId: gercekFiyat } — gerçek piyasa fiyatları
-// isFullSystem: sunucudaki PCBuild (Builder kalıbı) hesaplar; arayüzde kategori adı eşleştirmesi yapılmaz
-function renderProducts(productIds, totalPrice, priceOverrides = {}, isFullSystem = false) {
+// showTotal: toplam kutusu görünsün mü? Öneride sunucunun is_full_system bilgisi, düzenlemede her zaman true
+function renderProducts(productIds, totalPrice, priceOverrides = {}, showTotal = false) {
     productsGrid.innerHTML = '';
     currentPriceOverrides = priceOverrides;
 
-    if (isFullSystem) {
+    if (showTotal) {
         totalPriceContainer.style.display = 'block';
         totalPriceSpan.innerText = totalPrice.toLocaleString('tr-TR');
     } else {
@@ -141,17 +149,15 @@ function renderProducts(productIds, totalPrice, priceOverrides = {}, isFullSyste
                 <div>
                     <div class="product-price">${displayPrice.toLocaleString('tr-TR')} TL</div>
                     <button class="buy-btn" data-id="${product.id}">Sepete Ekle</button>
+                    <div class="edit-actions">
+                        <button class="edit-btn" data-action="replace" data-id="${product.id}">Değiştir</button>
+                        <button class="edit-btn" data-action="remove" data-id="${product.id}">Çıkar</button>
+                    </div>
                 </div>
             `;
             productsGrid.appendChild(card);
         }
     });
-
-    // Telefon ve tablette ürünler sohbetin altında kalır: klavyeyi kapatıp sonuçlara götür
-    if (productIds.length > 0 && window.matchMedia('(max-width: 900px)').matches) {
-        userInput.blur();
-        document.querySelector('.recommendation-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
 }
 
 // --- EVENT LISTENERS ---

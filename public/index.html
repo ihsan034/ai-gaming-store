@@ -53,6 +53,14 @@
             <div id="totalPriceContainer" class="total-price-box" style="display: none;">
                 Önerilen Sistem Toplamı: <span id="totalPrice">0</span> TL
             </div>
+            <div id="editBar" class="edit-bar" style="display: none;">
+                <div class="edit-actions">
+                    <button id="addPartBtn" class="edit-btn">+ Parça Ekle</button>
+                    <button id="undoBtn" class="edit-btn" disabled>↩ Geri Al</button>
+                </div>
+                <div id="editStatus" class="edit-status" role="status" style="display: none;"></div>
+                <ol id="editHistory" class="edit-history"></ol>
+            </div>
             <div class="products-grid" id="productsGrid">
                 <div class="empty-state">Henüz bir sistem toplatmadınız. Yapay zekaya isteklerinizi yazarak
                     başlayabilirsiniz.</div>
@@ -99,7 +107,18 @@
         </div>
     </div>
 
+    <div id="pickerModal" class="modal-overlay" style="display: none;">
+        <div class="modal-content picker">
+            <span id="closePicker" class="close-btn">&times;</span>
+            <h2 id="pickerTitle"></h2>
+            <select id="pickerCategory" aria-label="Kategori"></select>
+            <p class="picker-note">Fiyatlar katalog fiyatıdır; seçince güncel fiyat hesaplanır.</p>
+            <div id="pickerList" class="picker-list"></div>
+        </div>
+    </div>
+
     <script src="script.js"></script>
+    <script src="edit.js"></script>
 </body>
 
 </html>

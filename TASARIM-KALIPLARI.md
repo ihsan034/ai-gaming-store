@@ -278,6 +278,8 @@ classDiagram
 
 **Mevcut tasarıma etkisi:** Yeni kod `src/editing/` klasöründedir. `PricingStrategy`, Builder ve doğrulama zinciri **değiştirilmeden** yeniden kullanıldı. Mevcut dosyalardaki değişiklikler: `app.ts` (yeni rota), `composition.ts` (iki servis aynı fiyat stratejisini, dolayısıyla aynı önbelleği paylaşır), `rateLimit.ts` (düzenlemenin kendi sınırları), `server.ts`, `types.ts` ve öneri yanıtına eklenen `budget_tl` alanı.
 
+**Arayüz:** Kartlardaki "Değiştir" ve "Çıkar", üstteki "Parça Ekle" ve "Geri Al" düğmeleri ([`public/edit.js`](public/edit.js)) yalnızca bu adrese istek gönderir ve dönen sistemi, uyarıları ve işlem geçmişini gösterir. Komut üretme, çalıştırma ve geri alma sunucudadır; tarayıcıda kalıp mantığı yoktur.
+
 ### 7. Command — düzenleme ve geri alma
 
 **Problem:** Değiştirme, ekleme ve çıkarma farklı işlemlerdir ve her birinin geri alınışı farklıdır. İşlem doğrudan listeye uygulansaydı, geri almak için neyin değiştiği bilinemezdi.
@@ -371,9 +373,9 @@ classDiagram
 
 - **Düzenleme oturumları sunucunun belleğindedir:** 2 saat kullanılmayan oturum silinir, en fazla 500 oturum tutulur ve sunucu yeniden başlarsa geri alma geçmişi kaybolur. İstekle birlikte ekrandaki parçalar da gönderilirse düzenleme yeni bir oturumla sürer, ama eski işlemler artık geri alınamaz.
 - Düzenleme uyumsuz bir parçayı **engellemez**, yalnızca uyarır (ör. DDR4 anakarta DDR5 bellek). Aynı üründen ikinci bir adet eklenemez ve bir sistemde en fazla 15 parça olabilir.
-- Düzenleme yalnızca sahte sağlayıcıyla denendi; canlı fiyatla (gerçek Gemini) denenmedi. Arayüzde henüz düğmesi yoktur, şimdilik yalnızca `POST /api/edit-build` ile kullanılır.
+- Düzenleme gerçek Gemini fiyat aramasıyla yalnızca iki öneri üzerinde elle denendi (bkz. [TEST.md](TEST.md)).
 - Doğrulama zinciri ihlalleri **uyarı olarak bildirir**; sistemi kendisi düzeltmez. Tek istisna bütçedir: toplam bütçeyi %10'dan fazla aşarsa servis yapay zekâdan **bir kez** düzeltme ister. Uyumluluk ihlalleri (soket, bellek, güç kaynağı, soğutucu) için böyle bir yeniden sorma yoktur.
-- Aykırı fiyat koruması "kaç mağazada görünüyor" bilgisinde modelin kendi bildirimine dayanır. Koruma devreye girince o parça katalog fiyatıyla hesaplanır; ürün piyasada gerçekten pahalıysa toplam düşük görünebilir. Bu yeni doğrulama ve düzeltme istekleri bu dalda yalnızca sahte sağlayıcıyla test edilmiştir.
+- Aykırı fiyat koruması "kaç mağazada görünüyor" bilgisinde modelin kendi bildirimine dayanır. Koruma devreye girince o parça katalog fiyatıyla hesaplanır; ürün piyasada gerçekten pahalıysa toplam düşük görünebilir. Bu dalda bütçe düzeltmesi gerçek Gemini ile bir kez çalıştı (25.12.2026), aykırı fiyat doğrulaması ise yalnızca sahte sağlayıcıyla test edildi.
 - Gerçek sağlayıcı yalnızca Gemini'dir; ikinci bir sağlayıcı (ör. başka bir model) eklenmemiştir. Mimari bunu bir fabrika ve bir adaptörle mümkün kılar.
 - Bütçe, yapay zekânın `budget_tl` alanına güvenir; model bütçeyi yanlış okursa `BudgetRule` yanlış karşılaştırma yapar. Gerçek Gemini ile yapılan tek denemede bu alanın doğru doldurulup doldurulmadığı ayrıca doğrulanmamıştır.
 - **Tasarımın bilinen bir sızıntısı:** Fiyat kaynağı doğrulaması Gemini'ye özgü iki şey içerir: `GROUNDING_REDIRECT_PREFIX` (Google'ın yönlendirme adresi, `src/pricing/priceParsing.ts`) ve fiyat arama metnindeki "Google arama sonucu" ifadesi (`src/pricing/LivePricing.ts`). Başka bir sağlayıcıya (ör. GPT) geçişte yeni fabrika ve adaptöre ek olarak bu doğrulamanın sağlayıcıya taşınması gerekir; yani geçiş tamamen "iki yeni sınıf"tan ibaret olmaz.
