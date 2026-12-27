@@ -26,6 +26,11 @@ export function correctionLimit(budget: number): number {
     return budgetLimit(budget, CORRECTION_THRESHOLD);
 }
 
+// Kullanıcıya gösterilecek aşım tutarı (TL). Bütçe yoksa ya da toplam tolerans payı içindeyse 0 döner
+export function budgetExcess(total: number, budget: number | null): number {
+    return budget !== null && total > budgetLimit(budget) ? total - budget : 0;
+}
+
 // Bütçe pozitif bir sayı değilse (null, yazı, 0...) bütçe kontrolü yapılmaz
 export function readBudget(value: unknown): number | null {
     const budget = Number(value);

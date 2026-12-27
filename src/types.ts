@@ -28,6 +28,8 @@ export interface RecommendResponse {
     total_price: number;
     ai_explanation: string;
     price_overrides: Record<number, number>;
+    // Toplam, bütçeyi tolerans payından fazla aştıysa aşım tutarı (TL), yoksa 0
+    budget_excess: number;
 }
 
 export interface ErrorResponse {

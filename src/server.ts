@@ -6,6 +6,7 @@ import { GoogleGenAI, GenerateContentParameters, GenerateContentResponse, Thinki
 import { products } from './products';
 import { recommendLimiter, LIMITS } from './rateLimit';
 import {
+    budgetExcess,
     budgetLimit,
     correctionLimit,
     describeForPriceSearch,
@@ -519,17 +520,17 @@ app.post('/api/recommend-pc', recommendLimiter, async (
         if (budget !== null && BUDGET_CORRECTION_ENABLED && system.totalPrice > correctionLimit(budget)) {
             system = await tryBudgetCorrection(userPrompt, budget, system, systemInstruction) ?? system;
         }
-        if (budget !== null) {
-            if (system.totalPrice > budgetLimit(budget)) {
-                console.warn(`⚠️ Toplam ${system.totalPrice} TL, bütçe ${budget} TL'yi (tolerans payıyla ${budgetLimit(budget)} TL) aşıyor.`);
-            }
+        const excess = budgetExcess(system.totalPrice, budget);
+        if (budget !== null && excess > 0) {
+            console.warn(`⚠️ Toplam ${system.totalPrice} TL, bütçe ${budget} TL'yi (tolerans payıyla ${budgetLimit(budget)} TL) aşıyor.`);
         }
 
         return res.json({
             recommended_product_ids: system.products.map(p => p.id),
             total_price: system.totalPrice,
             ai_explanation: system.explanation,
-            price_overrides: system.priceOverrides
+            price_overrides: system.priceOverrides,
+            budget_excess: excess
         });
 
     } catch (error) {

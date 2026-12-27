@@ -10,6 +10,7 @@ import {
     EXACT_MATCH_RULE,
     MIN_VERIFYING_STORES,
     OUTLIER_PRICE_RATIO,
+    budgetExcess,
     budgetLimit,
     buildCorrectionPrompt,
     buildVerificationPrompt,
@@ -32,6 +33,14 @@ function byId(id: number): Product {
 const parts = (ids: number[]) => ids.map(byId);
 const total = (ids: number[]) => ids.reduce((sum, id) => sum + byId(id).price, 0);
 const GOOD = [1, 11, 22, 32, 41, 51, 57, 61];
+
+test('budgetExcess: aşım ancak %3 payı geçince ve bütçenin tamamına göre bildirilir', () => {
+    assert.equal(budgetExcess(62_031, 60_000), 2_031); // 28.12.2026 gerçek denemesi
+    assert.equal(budgetExcess(61_801, 60_000), 1_801);
+    assert.equal(budgetExcess(61_800, 60_000), 0); // tam sınırda uyarı yok
+    assert.equal(budgetExcess(58_950, 60_000), 0);
+    assert.equal(budgetExcess(62_031, null), 0);
+});
 
 test('budgetLimit: bütçe artı %3 tolerans TL\'ye yuvarlanır', () => {
     assert.equal(BUDGET_TOLERANCE, 0.03);
