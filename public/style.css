@@ -328,7 +328,7 @@ h1 {
     overflow-wrap: anywhere;
 }
 
-.result-head p {
+.result-head #resultText {
     max-width: 70ch;
     color: var(--muted);
     white-space: pre-line;
@@ -339,6 +339,12 @@ h1 {
     line-height: 1;
     white-space: nowrap;
     margin-bottom: 12px;
+}
+
+.budget-note {
+    margin-bottom: 12px;
+    color: #a3162a;
+    font-weight: 600;
 }
 
 .buy-all {

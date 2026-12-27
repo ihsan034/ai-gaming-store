@@ -11,6 +11,7 @@ const scene = document.getElementById('scene');
 const productsGrid = document.getElementById('productsGrid');
 const totalPriceContainer = document.getElementById('totalPriceContainer');
 const totalPriceSpan = document.getElementById('totalPrice');
+const budgetNote = document.getElementById('budgetNote');
 const addAllBtn = document.getElementById('addAllBtn');
 
 // Backend'den dinamik olarak çekeceğimiz ürün havuzu
@@ -74,6 +75,9 @@ async function handleSend() {
         resultTitle.innerText = text;
         resultText.innerText = String(data.ai_explanation || '').replace(/\*\*/g, '');
         renderProducts(ids, data.total_price, data.price_overrides || {});
+        // Canlı fiyatlar bütçeyi tolerans payından fazla aştıysa sunucu aşım tutarını bildirir
+        budgetNote.hidden = !data.budget_excess;
+        budgetNote.innerText = data.budget_excess ? `Bütçeni ${data.budget_excess.toLocaleString('tr-TR')} TL aşıyor` : '';
 
     } catch (error) {
         console.error("Hata:", error);
