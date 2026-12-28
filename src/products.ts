@@ -3,6 +3,8 @@ import type { Product } from './types';
 // Fiyatlar 24-25.10.2026'da Akakçe'deki en ucuz satış fiyatlarına göre güncellendi;
 // piyasadan kalkan ürünler güncel muadilleriyle (ör. RTX 40 → RTX 50) değiştirildi.
 // stock: 0 → piyasada artık bulunamayan ürün; yapay zekâya önerilmez.
+// performance_tier: oyun performansına göre kaba sınıf (büyük olan hızlı); yükseltme paketleri kullanır. Fiyat ölçü
+// olamaz: RX 6600, kendisinden hızlı olan RX 7600'den pahalıdır. Sınıflar elle verildi, ölçüm sonucu değildir.
 // ID 73-76 (düşük bütçe parçaları) 11.11.2026'da Akakçe fiyatlarıyla eklendi.
 
 export const products: Product[] = [
@@ -22,20 +24,20 @@ export const products: Product[] = [
     { id: 74, category: "CPU", brand: "AMD", model: "Ryzen 5 8600G", price: 9250, stock: 12, specs: { socket: "AM5", ram_type: "DDR5", power: "65W", integrated_graphics: "Radeon 760M (e-spor oyunları 1080p düşük ayarda)" } },
 
     // --- EKRAN KARTLARI (GPU) - 14 ADET ---
-    { id: 11, category: "GPU", brand: "AMD", model: "Radeon RX 6600", price: 23349, stock: 14, specs: { vram: "8GB", power_recommendation: "500W" } },
-    { id: 12, category: "GPU", brand: "NVIDIA", model: "RTX 3060", price: 29383, stock: 11, specs: { vram: "12GB", power_recommendation: "550W" } },
-    { id: 13, category: "GPU", brand: "AMD", model: "Radeon RX 7600", price: 20459, stock: 20, specs: { vram: "8GB", power_recommendation: "550W" } },
-    { id: 14, category: "GPU", brand: "Asus", model: "RTX 5060 Dual OC 8GB", price: 32835, stock: 25, specs: { vram: "8GB", power_recommendation: "550W" } },
-    { id: 15, category: "GPU", brand: "NVIDIA", model: "RTX 4060 Ti", price: 34991, stock: 15, specs: { vram: "8GB", power_recommendation: "600W" } },
-    { id: 16, category: "GPU", brand: "AMD", model: "Radeon RX 7700 XT", price: 37199, stock: 9, specs: { vram: "12GB", power_recommendation: "700W" } },
-    { id: 17, category: "GPU", brand: "Asus", model: "RTX 5070 Dual OC 12GB", price: 64989, stock: 10, specs: { vram: "12GB", power_recommendation: "650W" } },
-    { id: 18, category: "GPU", brand: "Gigabyte", model: "RX 9070 XT Gaming OC 16GB", price: 61900, stock: 10, specs: { vram: "16GB", power_recommendation: "750W" } },
-    { id: 19, category: "GPU", brand: "MSI", model: "RTX 5070 Ti Shadow 3X OC 16GB", price: 95153, stock: 8, specs: { vram: "16GB", power_recommendation: "750W" } },
-    { id: 20, category: "GPU", brand: "MSI", model: "RTX 5080 Shadow 3X OC 16GB", price: 111707, stock: 5, specs: { vram: "16GB", power_recommendation: "850W" } },
-    { id: 68, category: "GPU", brand: "Asus", model: "RTX 5060 Ti Dual OC 8GB", price: 39949, stock: 20, specs: { vram: "8GB", power_recommendation: "600W" } },
-    { id: 69, category: "GPU", brand: "MSI", model: "RTX 5060 Ti Shadow 2X OC 16GB", price: 52169, stock: 15, specs: { vram: "16GB", power_recommendation: "600W" } },
-    { id: 70, category: "GPU", brand: "Gigabyte", model: "RX 9060 XT Gaming OC 16GB", price: 36598, stock: 15, specs: { vram: "16GB", power_recommendation: "550W" } },
-    { id: 75, category: "GPU", brand: "Asus", model: "RTX 3050 Dual OC 6GB", price: 20196, stock: 15, specs: { vram: "6GB", power_recommendation: "450W" } },
+    { id: 11, category: "GPU", brand: "AMD", model: "Radeon RX 6600", price: 23349, stock: 14, performance_tier: 2, specs: { vram: "8GB", power_recommendation: "500W" } },
+    { id: 12, category: "GPU", brand: "NVIDIA", model: "RTX 3060", price: 29383, stock: 11, performance_tier: 2, specs: { vram: "12GB", power_recommendation: "550W" } },
+    { id: 13, category: "GPU", brand: "AMD", model: "Radeon RX 7600", price: 20459, stock: 20, performance_tier: 3, specs: { vram: "8GB", power_recommendation: "550W" } },
+    { id: 14, category: "GPU", brand: "Asus", model: "RTX 5060 Dual OC 8GB", price: 32835, stock: 25, performance_tier: 4, specs: { vram: "8GB", power_recommendation: "550W" } },
+    { id: 15, category: "GPU", brand: "NVIDIA", model: "RTX 4060 Ti", price: 34991, stock: 15, performance_tier: 4, specs: { vram: "8GB", power_recommendation: "600W" } },
+    { id: 16, category: "GPU", brand: "AMD", model: "Radeon RX 7700 XT", price: 37199, stock: 9, performance_tier: 5, specs: { vram: "12GB", power_recommendation: "700W" } },
+    { id: 17, category: "GPU", brand: "Asus", model: "RTX 5070 Dual OC 12GB", price: 64989, stock: 10, performance_tier: 6, specs: { vram: "12GB", power_recommendation: "650W" } },
+    { id: 18, category: "GPU", brand: "Gigabyte", model: "RX 9070 XT Gaming OC 16GB", price: 61900, stock: 10, performance_tier: 7, specs: { vram: "16GB", power_recommendation: "750W" } },
+    { id: 19, category: "GPU", brand: "MSI", model: "RTX 5070 Ti Shadow 3X OC 16GB", price: 95153, stock: 8, performance_tier: 7, specs: { vram: "16GB", power_recommendation: "750W" } },
+    { id: 20, category: "GPU", brand: "MSI", model: "RTX 5080 Shadow 3X OC 16GB", price: 111707, stock: 5, performance_tier: 8, specs: { vram: "16GB", power_recommendation: "850W" } },
+    { id: 68, category: "GPU", brand: "Asus", model: "RTX 5060 Ti Dual OC 8GB", price: 39949, stock: 20, performance_tier: 5, specs: { vram: "8GB", power_recommendation: "600W" } },
+    { id: 69, category: "GPU", brand: "MSI", model: "RTX 5060 Ti Shadow 2X OC 16GB", price: 52169, stock: 15, performance_tier: 5, specs: { vram: "16GB", power_recommendation: "600W" } },
+    { id: 70, category: "GPU", brand: "Gigabyte", model: "RX 9060 XT Gaming OC 16GB", price: 36598, stock: 15, performance_tier: 5, specs: { vram: "16GB", power_recommendation: "550W" } },
+    { id: 75, category: "GPU", brand: "Asus", model: "RTX 3050 Dual OC 6GB", price: 20196, stock: 15, performance_tier: 1, specs: { vram: "6GB", power_recommendation: "450W" } },
 
     // --- ANAKARTLAR (Motherboard) - 12 ADET ---
     { id: 21, category: "Motherboard", brand: "Gigabyte", model: "H610M H", price: 3928, stock: 16, specs: { socket: "LGA1700", ram_type: "DDR4" } },

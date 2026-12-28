@@ -11,6 +11,8 @@ export interface Product {
     model: string;
     price: number;
     stock: number;
+    // Aynı kategori içinde kaba performans sınıfı (büyük olan hızlı); şimdilik yalnızca ekran kartlarında var
+    performance_tier?: number;
     specs: Record<string, string | number>;
 }
 

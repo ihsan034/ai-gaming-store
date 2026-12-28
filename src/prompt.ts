@@ -2,7 +2,7 @@ import type { Product } from './types';
 
 // Her öneri isteğinde prompt'a giden katalog: girintisiz ve yapay zekânın kullanmadığı stok alanı olmadan
 export function catalogForPrompt(catalog: readonly Product[]): string {
-    return JSON.stringify(catalog.map(({ stock, ...rest }) => rest));
+    return JSON.stringify(catalog.map(({ stock, performance_tier, ...rest }) => rest));
 }
 
 export interface CorrectionContext {
