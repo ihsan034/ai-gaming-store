@@ -386,6 +386,14 @@ h2 {
     margin-top: 10px;
 }
 
+.upgrade-actions {
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 8px;
+    color: #94a3b8;
+    font-size: 0.85rem;
+}
+
 .edit-btn {
     background: transparent;
     color: #a7f3d0;
@@ -423,7 +431,7 @@ h2 {
 }
 
 .edit-history {
-    max-height: 70px;
+    max-height: 130px;
     overflow-y: auto;
     margin-top: 8px;
     padding-left: 22px;

@@ -36,15 +36,16 @@ function showHistory(history) {
     undoBtn.disabled = history.length === 0;
     editHistory.replaceChildren(...history.map(description => {
         const item = document.createElement('li');
-        // Sunucunun açıklaması kategori koduyla başlar ("Case çıkarıldı: ..."); ekranda Türkçe adı gösterilir
-        item.textContent = description.replace(/^\S+/, code => categoryTranslations[code] || code);
+        // Sunucu kategoriyi koduyla yazar ("Case çıkarıldı: ..."); ekranda Türkçe adı gösterilir.
+        // Paket açıklamasında birden çok işlem olabilir: "Oyun paketi (GPU değişti: ...; Power değişti: ...)"
+        item.textContent = description.replace(/(\w+)(?= (?:değişti|eklendi|çıkarıldı): )/g, code => categoryTranslations[code] || code);
         return item;
     }));
     // Son işlem (geri alınacak olan) görünsün
     editHistory.scrollTop = editHistory.scrollHeight;
 }
 
-// edit: { action, partId, newPartId } — partId ve newPartId işlem türüne göre bulunur
+// edit: { action, partId, newPartId, package } — action dışındakiler işlem türüne göre bulunur
 async function sendEdit(edit) {
     if (!currentBuild || isEditing) return;
 
@@ -149,6 +150,12 @@ function fillPicker(oldPart, category) {
 
 undoBtn.addEventListener('click', () => sendEdit({ action: 'undo' }));
 addPartBtn.addEventListener('click', () => openPicker());
+
+// Yükseltme paketleri: hangi parçaların değişeceğine sunucu karar verir
+document.getElementById('upgradeActions').addEventListener('click', (e) => {
+    const button = e.target.closest('[data-package]');
+    if (button) sendEdit({ action: 'upgrade', package: button.dataset.package });
+});
 
 productsGrid.addEventListener('click', (e) => {
     const button = e.target.closest('.edit-btn');

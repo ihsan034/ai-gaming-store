@@ -193,6 +193,90 @@ test('Düzenleme: önerinin bulduğu canlı fiyatlar yeniden aranmaz, yalnızca 
     assert.equal(provider.recommendationClient.calls.length, 1);
 });
 
+// --- Yükseltme paketleri ---
+
+test('Paket: oyun paketi tek işlemdir, tek geri almayla sistem ilk hâline döner', async () => {
+    const service = makeService();
+    const upgraded = await service.edit({ partIds: GOOD_SYSTEM_IDS, action: 'upgrade', package: 'gaming' });
+
+    assert.ok(!upgraded.product_ids.includes(GPU) && !upgraded.product_ids.includes(41)); // kart ve güç kaynağı değişti
+    assert.equal(upgraded.history.length, 1);
+    assert.equal(upgraded.total_price, total(upgraded.product_ids));
+    assert.deepEqual(upgraded.warnings, []);
+
+    const undone = await service.edit({ sessionId: upgraded.session_id, action: 'undo' });
+    assert.deepEqual(undone.product_ids, GOOD_SYSTEM_IDS);
+    assert.equal(undone.can_undo, false);
+});
+
+test('Paket: platform ve depolama paketleri uyumlu bir sistem bırakır', async () => {
+    for (const name of ['platform', 'storage']) {
+        const result = await makeService().edit({ partIds: GOOD_SYSTEM_IDS, action: 'upgrade', package: name });
+        assert.notDeepEqual(result.product_ids, GOOD_SYSTEM_IDS);
+        assert.equal(result.is_full_system, true);
+        assert.deepEqual(result.warnings, [], name);
+    }
+});
+
+test('Paket: tam paket oyun ve depolama paketlerini içerir ve tek seferde geri alınır', async () => {
+    const service = makeService();
+    const full = await service.edit({ partIds: GOOD_SYSTEM_IDS, action: 'upgrade', package: 'full' });
+
+    assert.match(full.history[0]!, /^Tam paket \(Oyun paketi \(.+\); Depolama paketi \(.+\)\)$/);
+    assert.ok(![GPU, 41, SMALL_SSD].some(id => full.product_ids.includes(id)));
+
+    const undone = await service.edit({ sessionId: full.session_id, action: 'undo' });
+    assert.deepEqual(undone.product_ids, GOOD_SYSTEM_IDS);
+});
+
+test('Paket: tam pakette SSD zaten en büyükse yalnızca oyun paketi uygulanır', async () => {
+    const result = await makeService().edit({ partIds: swap(SMALL_SSD, BIG_SSD), action: 'upgrade', package: 'full' });
+    assert.match(result.history[0]!, /^Oyun paketi/);
+    assert.ok(result.product_ids.includes(BIG_SSD));
+});
+
+test('Paket: tek tek düzenleme ile paket aynı oturumda birlikte kullanılabilir', async () => {
+    const service = makeService();
+    const replaced = await service.edit({ partIds: GOOD_SYSTEM_IDS, action: 'replace', partId: 57, newPartId: 58 });
+    const sessionId = replaced.session_id;
+    await service.edit({ sessionId, action: 'upgrade', package: 'gaming' });
+
+    const undone = await service.edit({ sessionId, action: 'undo' });
+    assert.deepEqual(undone.product_ids, replaced.product_ids);
+    assert.equal(undone.history.length, 1);
+});
+
+test('Paket: bütçeyi aşan paket uygulanır ama uyarı verir', async () => {
+    const result = await makeService().edit({
+        partIds: GOOD_SYSTEM_IDS, budget: total(GOOD_SYSTEM_IDS), action: 'upgrade', package: 'platform'
+    });
+    assert.ok(result.warnings.some(w => /bütçe/.test(w)));
+});
+
+test('Paket: bilinmeyen paket ve yükseltilecek parça olmaması anlaşılır hata verir', async () => {
+    const service = makeService();
+    for (const name of [undefined, 'constructor', 'hepsi']) {
+        await assert.rejects(() => service.edit({ partIds: GOOD_SYSTEM_IDS, action: 'upgrade', package: name }),
+            { name: 'EditRequestError', message: /Geçersiz paket/ });
+    }
+    await assert.rejects(() => service.edit({ partIds: swap(SMALL_SSD, BIG_SSD), action: 'upgrade', package: 'storage' }),
+        { name: 'EditRequestError', message: /bulunamadı/ });
+});
+
+test('Paket: parça sınırını aşan paket uygulanmaz ve sistem değişmez', async () => {
+    const service = makeService();
+    // Ekran kartsız ve tam sınırda bir liste: oyun paketi kart eklemek ister
+    const spare = catalog.filter(p => p.category !== 'GPU').slice(0, MAX_BUILD_PARTS + 1).map(p => p.id);
+    const first = await service.edit({ partIds: spare.slice(1), action: 'remove', partId: spare[1] });
+    const full = await service.edit({ sessionId: first.session_id, action: 'add', newPartId: spare[0] });
+    assert.equal(full.product_ids.length, MAX_BUILD_PARTS);
+
+    await assert.rejects(() => service.edit({ sessionId: full.session_id, action: 'upgrade', package: 'gaming' }), /en fazla/);
+
+    const undone = await service.edit({ sessionId: full.session_id, action: 'undo' });
+    assert.deepEqual(undone.product_ids, first.product_ids);
+});
+
 // --- HTTP ---
 
 async function withServer(run: (post: (path: string, body: unknown) => Promise<{ status: number; json: any }>) => Promise<void>, limiter?: RequestHandler) {

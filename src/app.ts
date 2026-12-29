@@ -69,7 +69,7 @@ export function createApp({
         }
     });
 
-    // Önerilen sistemi düzenle: parça değiştir, ekle, çıkar veya son işlemi geri al
+    // Önerilen sistemi düzenle: parça değiştir, ekle, çıkar, paketle yükselt veya son işlemi geri al
     app.post('/api/edit-build', editRequestLimiter, async (
         req: Request<{}, EditBuildResponse | ErrorResponse, EditBuildRequest>,
         res: Response<EditBuildResponse | ErrorResponse>

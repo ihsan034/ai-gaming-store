@@ -8,6 +8,8 @@ export interface EditRequest {
     action?: unknown;
     partId?: unknown;
     newPartId?: unknown;
+    // Yalnızca upgrade işleminde: gaming | platform | storage | full
+    package?: unknown;
 }
 
 // Kullanıcının hatalı isteği (HTTP 400'e çevrilir); programdaki hatalardan ayırmak için ayrı tip

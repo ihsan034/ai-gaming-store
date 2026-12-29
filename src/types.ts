@@ -45,10 +45,12 @@ export interface EditBuildRequest {
     // Ekrandaki sistemin parçaları: oturum yoksa bunlardan yeni oturum açılır
     partIds?: unknown;
     budget?: unknown;
-    // replace (partId, newPartId) | add (newPartId) | remove (partId) | undo
+    // replace (partId, newPartId) | add (newPartId) | remove (partId) | upgrade (package) | undo
     action?: unknown;
     partId?: unknown;
     newPartId?: unknown;
+    // gaming | platform | storage | full
+    package?: unknown;
 }
 
 export interface EditBuildResponse {

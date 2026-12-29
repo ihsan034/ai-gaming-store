@@ -9,6 +9,7 @@ import { EditRequestError, type CommandCreator } from './CommandCreator';
 import { ReplaceCommandCreator } from './ReplaceCommandCreator';
 import { AddCommandCreator } from './AddCommandCreator';
 import { RemoveCommandCreator } from './RemoveCommandCreator';
+import { UpgradeCommandCreator } from './UpgradeCommandCreator';
 
 // Kullanılmayan düzenleme oturumu 2 saat sonra silinir; bellekte en fazla bu kadar oturum tutulur
 export const EDIT_SESSION_TTL_MS = 2 * 60 * 60 * 1000;
@@ -53,7 +54,8 @@ export class EditBuildService {
         this.creators = new Map<unknown, CommandCreator>([
             ['replace', new ReplaceCommandCreator(deps.catalog)],
             ['add', new AddCommandCreator(deps.catalog)],
-            ['remove', new RemoveCommandCreator(deps.catalog)]
+            ['remove', new RemoveCommandCreator(deps.catalog)],
+            ['upgrade', new UpgradeCommandCreator(deps.catalog)]
         ]);
     }
 
@@ -74,13 +76,14 @@ export class EditBuildService {
         }
 
         const creator = this.creators.get(request.action);
-        if (!creator) throw new EditRequestError('Geçersiz işlem: replace, add, remove veya undo olmalı.');
+        if (!creator) throw new EditRequestError('Geçersiz işlem: replace, add, remove, upgrade veya undo olmalı.');
 
-        const command = creator.create(session.build, request);
-        if (request.action === 'add' && session.build.parts.length >= MAX_BUILD_PARTS) {
+        session.editor.run(creator.create(session.build, request));
+        // Paketler de parça ekleyebildiği için sınır işlemden sonra denetlenir; aşılırsa işlem geri alınır
+        if (session.build.parts.length > MAX_BUILD_PARTS) {
+            session.editor.undo();
             throw new EditRequestError(`Bir sistemde en fazla ${MAX_BUILD_PARTS} parça olabilir.`);
         }
-        session.editor.run(command);
     }
 
     private async summarize(session: EditSession): Promise<EditBuildResponse> {
