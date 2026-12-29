@@ -17,7 +17,7 @@ Testler Node.js'in yerleşik test çalıştırıcısını (`node:test`) ve `tsx`
 
 ## Kapsam
 
-Toplam 154 test, 11 dosya:
+Toplam 190 test, 13 dosya:
 
 | Dosya | Test | Neyi doğrular |
 |---|---|---|
@@ -30,12 +30,14 @@ Toplam 154 test, 11 dosya:
 | [`recommendation.test.ts`](test/recommendation.test.ts) | 33 | Kalıpların birlikte çalıştığı servis ve HTTP testleri: yanıt alanları, geçersiz ID'ler, bütçe ve uyumluluk uyarıları, bozuk JSON, kod bloğuna sarılı JSON, fiyat araması çökünce yedek, hata kodu çevirisi (429, 503, 400, 500), gerçek Express uygulamasına istek; bütçe düzeltmesi (yalnızca %10'dan fazla aşımda, kabul ve ret koşulları, hata, kapatma) ve 28.11 olayının uçtan uca yeniden üretimi |
 | [`editing.test.ts`](test/editing.test.ts) | 15 | Command: parça değiştirme, ekleme ve çıkarma, her komutun geri alınması, çıkarılan parçanın eski sırasına dönmesi, komutun iki kez çalıştırılamaması, art arda işlemlerin ters sırayla geri alınınca ilk sistemi vermesi |
 | [`commandCreator.test.ts`](test/commandCreator.test.ts) | 15 | Command (Invoker) ve Factory Method: geçmiş ve geri alma, hata veren komutun geçmişe yazılmaması; istekten doğru komutun üretilmesi, farklı kategori, katalogda olmayan ürün, sistemde olan ürün ve son parça için hata |
-| [`editBuild.test.ts`](test/editBuild.test.ts) | 14 | Düzenleme servisi ve HTTP: toplamın ve uyarıların yeniden hesaplanması, oturumların birbirini etkilememesi, süre ve sayı sınırları, önerideki canlı fiyatların yeniden aranmaması, hatalı istekte 400, dakikalık sınır |
+| [`composite.test.ts`](test/composite.test.ts) | 8 | Composite: paketin birlikte çalışması ve ters sırayla geri alınması, `BuildEditor` için tek işlem sayılması, bir komut hata verince öncekilerin geri alınması, paket içinde paket, boş paketin reddi |
+| [`upgradePlanner.test.ts`](test/upgradePlanner.test.ts) | 20 | Template Method: adımların sabit sırası; oyun, platform ve depolama paketlerinin seçimleri (güç kaynağı, soğutucu, ekran belleği, bellek kapasitesi, dahili grafik); katalogdaki her ekran kartından ve her işlemci, anakart, bellek üçlüsünden başlayınca sonucun doğrulama zincirinden uyarısız geçmesi; performans sınıfının yapay zekâya gönderilmemesi |
+| [`editBuild.test.ts`](test/editBuild.test.ts) | 22 | Düzenleme servisi ve HTTP: yükseltme paketleri (tek geri alma, tam paket, bütçe uyarısı, geçersiz paket, parça sınırı), toplamın ve uyarıların yeniden hesaplanması, oturumların birbirini etkilememesi, süre ve sayı sınırları, önerideki canlı fiyatların yeniden aranmaması, hatalı istekte 400, dakikalık sınır |
 | [`rateLimit.test.ts`](test/rateLimit.test.ts) | 5 | İstek sınırlayıcı: geçersiz mesajın günlük hakkı tüketmemesi, uzun mesaj, dakikalık sınır, IP'lerin birbirini etkilememesi |
 
 ## Testlerin gerçekten bir şeyi denetlediğinin kontrolü
 
-Geliştirme sırasında aşağıdaki sekiz davranış teker teker bilerek bozuldu ve ilgili testlerin başarısız olduğu görüldü, sonra kod geri yüklendi:
+Geliştirme sırasında aşağıdaki on iki davranış teker teker bilerek bozuldu ve ilgili testlerin başarısız olduğu görüldü, sonra kod geri yüklendi:
 
 | Bozulan davranış | Başarısız olan test |
 |---|---|
@@ -47,8 +49,12 @@ Geliştirme sırasında aşağıdaki sekiz davranış teker teker bilerek bozuld
 | `BuildEditor.undo()` içinde komutun `undo()` metodunun çağrılmaması | `BuildEditor: komutu çalıştırır, geçmişe yazar ve son komutu geri alır` (toplam 8 test) |
 | Değiştirmede kategori denetiminin kaldırılması | `ReplaceCommandCreator: farklı kategoriden ürünle değiştirme EditRequestError verir` (toplam 2 test) |
 | Son parçanın çıkarılmasını engelleyen denetimin kaldırılması | `RemoveCommandCreator: sistemde olmayan parça ve son parça çıkarılamaz` |
+| Paketin çocuklarının ters yerine düz sırayla geri alınması | `CompositeCommand: çocuklar ters sırayla geri alınır (birbirine bağlı işlemler)` |
+| Paket yarıda kalınca önceki komutların geri alınmaması | `CompositeCommand: bir komut başarısız olursa öncekiler geri alınır ve paket geçmişe yazılmaz` (toplam 2 test) |
+| Oyun paketinde ekran belleği denetiminin kaldırılması | `Oyun paketi: ekran belleği azaltılmaz` |
+| Platform paketinde bellek kapasitesi denetiminin kaldırılması | `Platform paketi: bellek kapasitesi azalmaz` |
 
-Son dört satır 24 Aralık 2026'da, düzenleme özelliği için yapıldı.
+5-8. satırlar 24 Aralık 2026'da düzenleme özelliği, son dört satır 29 Aralık 2026'da yükseltme paketleri için yapıldı.
 
 ## Uçtan uca elle kontrol (kredisiz)
 
@@ -82,6 +88,21 @@ npm run dev
 | "Çıkar"a art arda iki kez basmak | Tek istek gitti, tek parça çıktı |
 | Oturum silinmişken "Geri Al" | Anlaşılır hata; düzenlemeye yeni oturumla devam edilebildi |
 | Düzenleme sürerken yeni öneri istemek | Yeni öneri ekranda kaldı, eski düzenlemenin sonucu onu bozmadı |
+
+### Yükseltme paketleri
+
+29 Aralık 2026'da sunucu sahte sağlayıcı ve katalog fiyatıyla (`AI_PROVIDER=mock`, `PRICING_MODE=catalog`) çalıştırıldı, düğmeler tarayıcıda denendi. İlk sistem 52.592 TL:
+
+| Denenen | Toplam | Sonuç |
+|---|---|---|
+| Oyun | 49.702 TL | RX 6600 → RX 7600 ve 500W → 600W; katalogda RX 7600 daha ucuz olduğu için toplam düştü |
+| Geri Al (bir kez) | 52.592 TL | İki parça birlikte geri döndü |
+| Platform | 62.588 TL | İşlemci, anakart ve bellek birlikte değişti, uyumluluk uyarısı çıkmadı |
+| Depolama (iki kez) | 78.096 TL | 500 GB → 1 TB → 2 TB |
+| Depolama (üçüncü kez) | 78.096 TL | "Daha iyi ve uyumlu bir parça bulunamadı" hatası, sistem değişmedi |
+| Üç kez Geri Al, sonra Tam paket | 53.214 TL | Ekran kartı, güç kaynağı ve SSD tek işlemde değişti |
+
+Düğmelere art arda iki kez basmak tek işlem yaptı. 390 piksel genişlikte yatay taşma olmadı.
 
 ## Gerçek Gemini ile tek istek (elle)
 
@@ -125,6 +146,7 @@ Düzenlemelerin hiçbirinde yapay zekâdan yeni öneri istenmedi; geri alma ve �
 
 ## Kapsam dışı olanlar
 
+- **Yükseltme paketlerinde gerçek fiyat araması:** Paketler yalnızca sahte sağlayıcı ve katalog fiyatıyla denendi. Yeni parçanın fiyatı, elle denenmiş olan tek parça değiştirmedeki aynı yoldan aranır.
 - **Gerçek Gemini çağrıları:** Otomatik testlerde `GeminiClientAdapter` yalnızca sahte bir SDK nesnesiyle denenir. Adaptörde ya da sistem talimatında bir değişiklik yapılırsa yukarıdaki gibi tek bir gerçek istekle (yaklaşık 4 TL) elle yeniden denenmelidir.
 - **Tarayıcı arayüzü:** `public/script.js` ve `public/edit.js` için otomatik test yoktur; arayüz elle denenmiştir.
 - **Yük ve performans:** Yanıt süresi ve maliyet ölçümleri gerçek isteklerle elle yapılmıştır, otomatik test değildir.

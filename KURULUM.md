@@ -96,7 +96,7 @@ src/
   pricing/                Strategy
   builder/                Builder
   validation/             Chain of Responsibility
-  editing/                Command, Factory Method (önerilen sistemi düzenleme)
+  editing/                Command, Factory Method, Composite, Template Method (önerilen sistemi düzenleme ve yükseltme)
 public/                   Arayüz (HTML, CSS, JavaScript)
 test/                     Otomatik testler
 ```

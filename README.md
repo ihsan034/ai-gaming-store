@@ -10,6 +10,7 @@ Türkiye pazarına özel, yapay zeka destekli PC bileşeni öneri platformu. Kul
 - **Hata Toleransı:** Quota hatalarına karşı retry (yeniden deneme) mekanizması ve negatif/boş fiyat değerlerine karşı doğrulama mantığı
 - **Sunucu Taraflı Doğrulama:** Önerilen sistem soket, bellek tipi, güç kaynağı, soğutucu ve bütçe kurallarından geçirilir; bulunan uyarılar kullanıcıya gösterilir
 - **Sistem Düzenleme:** Önerilen sistemde parça değiştirilir, eklenir, çıkarılır ve işlemler geri alınır; toplam ve uyarılar yeni bir öneri istenmeden yeniden hesaplanır
+- **Tek Tıkla Yükseltme:** Oyun, platform, depolama ve tam paket düğmeleri birbirine bağlı parçaları birlikte yükseltir ve tek seferde geri alınır
 
 ## 🛠️ Kullanılan Teknolojiler
 
@@ -76,7 +77,7 @@ src/
   pricing/     Strategy (katalog fiyatı / canlı fiyat)
   builder/     Builder (PCBuild, Director'lar)
   validation/  Chain of Responsibility (uyumluluk ve bütçe kuralları)
-  editing/     Command ve Factory Method (önerilen sistemi düzenleme, geri alma)
+  editing/     Command, Factory Method, Composite ve Template Method (düzenleme, geri alma, yükseltme paketleri)
   products.ts  Ürün kataloğu
   rateLimit.ts IP başına ve günlük toplam istek sınırları
 public/        Arayüz (HTML, CSS, JavaScript)
@@ -87,12 +88,12 @@ dist/          Derlenmiş çıktı (npm run build ile oluşur, Git'e eklenmez)
 ## 📚 Dokümanlar
 
 - [KURULUM.md](KURULUM.md): kurulum, ortam değişkenleri, kredisiz (mock) mod, yayın
-- [TASARIM-KALIPLARI.md](TASARIM-KALIPLARI.md): kullanılan 8 tasarım kalıbı, çözdükleri problemler ve sınıf diyagramları
+- [TASARIM-KALIPLARI.md](TASARIM-KALIPLARI.md): kullanılan 10 tasarım kalıbı, çözdükleri problemler ve sınıf diyagramları
 - [TEST.md](TEST.md): testlerin çalıştırılması ve kapsamı
 
 ## 🏛️ Tasarım Kalıpları (EBLG443)
 
-Proje, Tasarım Kalıpları dersinin dönem projesidir. Sekiz GoF kalıbı kullanılmıştır (Command ve Factory Method, Proje Değişikliği 1 ile eklendi); kodda her rol `[Kalıp: ...]` yorumuyla işaretlidir. Ayrıntılar, UML diyagramları, değerlendirilen alternatifler ve bedeller [TASARIM-KALIPLARI.md](TASARIM-KALIPLARI.md) içindeki Kalıp Haritası'ndadır.
+Proje, Tasarım Kalıpları dersinin dönem projesidir. On GoF kalıbı kullanılmıştır (Command ve Factory Method Proje Değişikliği 1, Composite ve Template Method Proje Değişikliği 2 ile eklendi); kodda her rol `[Kalıp: ...]` yorumuyla işaretlidir. Ayrıntılar, UML diyagramları, değerlendirilen alternatifler ve bedeller [TASARIM-KALIPLARI.md](TASARIM-KALIPLARI.md) içindeki Kalıp Haritası'ndadır.
 
 | Kalıp | Nerede | Ne için |
 | --- | --- | --- |
@@ -104,6 +105,8 @@ Proje, Tasarım Kalıpları dersinin dönem projesidir. Sekiz GoF kalıbı kulla
 | Strategy | `src/pricing/` | Fiyat kaynağını (katalog veya canlı) değiştirilebilir yapar |
 | Command | `src/editing/` (`BuildCommand`, `BuildEditor`, `EditableBuild`) | Sistemdeki her düzenlemeyi geri alınabilir bir nesne yapar |
 | Factory Method | `src/editing/CommandCreator.ts` ve alt sınıfları | Düzenleme isteğini denetleyip uygun komutu üretir |
+| Composite | `src/editing/CompositeCommand.ts` | Birden çok düzenlemeyi tek komut gibi çalıştırır ve geri alır |
+| Template Method | `src/editing/UpgradePlanner.ts` ve alt sınıfları | Yükseltme paketlerinin hazırlanma sırasını sabitler, adımları alt sınıflara bırakır |
 
 ## 📖 Kullanılan Kütüphaneler ve Dış Kaynaklar
 
@@ -147,4 +150,5 @@ Bu proje, yapay zeka API'lerinin gerçek dünya verisiyle (canlı fiyatlandırma
 ## Ekip ve katkılar
 - Yusuf İhsan Erdinç: kodun geliştirilmesi, kalıpların uygulanması
 - Murat Mert Dağ: testlerin gözden geçirilmesi, belgeler, UML, kalıp haritası kontrolü
+- Proje Değişikliği 2: Composite, sunucu ve arayüz Yusuf İhsan Erdinç; Template Method, testleri ve belgeler Murat Mert Dağ
 

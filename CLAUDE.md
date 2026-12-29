@@ -15,13 +15,14 @@ Real Gemini calls cost money (about 4 TL per recommendation). Tests never call G
 
 ## Architecture
 
-`src/server.ts` only reads the environment and starts the app. `src/composition.ts` is the single place where everything is wired together. `src/app.ts` (`createApp`) holds the Express routes: `GET /api/products` and `POST /api/recommend-pc`, plus static `public/`. There is no database; the catalog (`src/products.ts`) and the price cache live in memory.
+`src/server.ts` only reads the environment and starts the app. `src/composition.ts` is the single place where everything is wired together. `src/app.ts` (`createApp`) holds the Express routes: `GET /api/products`, `POST /api/recommend-pc` and `POST /api/edit-build`, plus static `public/`. There is no database; the catalog (`src/products.ts`) and the price cache live in memory.
 
-The six GoF patterns from the design-patterns course are implemented, one folder each (see `TASARIM-KALIPLARI.md` for diagrams; roles are marked with `[Kalıp: ...]` comments):
+Ten GoF patterns from the design-patterns course are implemented (see `TASARIM-KALIPLARI.md` for diagrams; roles are marked with `[Kalıp: ...]` comments):
 - `src/ai/`: **Adapter** (`LLMClient` interface, `GeminiClientAdapter`), **Decorator** (`RetryingLLMClient`, `LoggingLLMClient`) and **Abstract Factory** (`AIProviderFactory` with `GeminiProviderFactory` and `MockProviderFactory`; each creates a recommendation client and a price-search client as a family).
 - `src/pricing/`: **Strategy** (`PricingStrategy`: `CatalogPricing`, `LivePricing`), chosen by `PRICING_MODE`.
 - `src/builder/`: **Builder** (`PCBuildBuilder`, `FullSystemDirector`, `PartsOnlyDirector`, immutable `PCBuild`).
 - `src/validation/`: **Chain of Responsibility** (`CompatibilityRule` and one class per rule, chained in `createValidationChain.ts`).
+- `src/editing/`: **Command** (`BuildCommand`, `BuildEditor`, `EditableBuild`), **Factory Method** (`CommandCreator`), **Composite** (`CompositeCommand`, a package that is undone in one step) and **Template Method** (`UpgradePlanner`, one subclass per upgrade package). `EditBuildService` runs them; sessions live in memory. New CPUs and GPUs in the catalog need a `performance_tier`, otherwise a test fails; the field is not sent to the model.
 
 `RecommendationService.recommend()` runs the two-stage flow:
 1. **Selection:** the compacted catalog (without `stock`) plus the rules in the system prompt (`src/prompt.ts`) go to Gemini, which returns product IDs and `budget_tl` as JSON. IDs not in the catalog are dropped and duplicates collapsed. Products with `stock: 0` are hidden from the model.
