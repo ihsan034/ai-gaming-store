@@ -510,7 +510,7 @@ sequenceDiagram
 
 - **Yükseltme paketleri kaba bir sınıflamaya dayanır:** İşlemci ve ekran kartlarının `performance_tier` değerleri elle verilmiştir, ölçüm sonucu değildir ve oyun performansını esas alır. Kataloğa yeni bir işlemci ya da ekran kartı eklenince bu alan da yazılmalıdır; bir test bunu denetler.
 - Paketler parçaları **katalog fiyatına** göre seçer; toplam sonra canlı fiyatla hesaplanır. Paket bütçeye bakmaz: bütçe %3'ten fazla aşılırsa kullanıcı yalnızca uyarılır. Platform paketi DDR4'ten DDR5'e geçerken belirgin biçimde pahalı olabilir.
-- Yükseltme paketleri gerçek Gemini fiyat aramasıyla denenmedi (bkz. [TEST.md](TEST.md)).
+- Yükseltme paketleri gerçek Gemini fiyat aramasıyla yalnızca bir öneri üzerinde elle denendi (bkz. [TEST.md](TEST.md)).
 - **Düzenleme oturumları sunucunun belleğindedir:** 2 saat kullanılmayan oturum silinir, en fazla 500 oturum tutulur ve sunucu yeniden başlarsa geri alma geçmişi kaybolur. İstekle birlikte ekrandaki parçalar da gönderilirse düzenleme yeni bir oturumla sürer, ama eski işlemler artık geri alınamaz.
 - Düzenleme uyumsuz bir parçayı **engellemez**, yalnızca uyarır (ör. DDR4 anakarta DDR5 bellek). Aynı üründen ikinci bir adet eklenemez ve bir sistemde en fazla 15 parça olabilir.
 - Düzenleme gerçek Gemini fiyat aramasıyla yalnızca iki öneri üzerinde elle denendi (bkz. [TEST.md](TEST.md)).

@@ -144,9 +144,25 @@ Bu, `GeminiClientAdapter`'ın gerçek SDK ile çalıştığını (JSON yanıt, G
 
 Düzenlemelerin hiçbirinde yapay zekâdan yeni öneri istenmedi; geri alma ve çıkarma hiç yapay zekâ çağrısı yapmadı.
 
+## Gerçek Gemini ile yükseltme paketleri (elle)
+
+29 Aralık 2026'da sunucu gerçek Gemini ve canlı fiyatla çalıştırıldı, dört paket sitedeki düğmelerle tek bir öneri üzerinde denendi: "60 bin TL ye oyun bilgisayarı topla" (`budget_tl: 60000` doğru okundu, öneri 61 sn sürdü).
+
+| Adım | Toplam | Canlı fiyat araması | Sonuç |
+|---|---|---|---|
+| Öneri | 62.788 TL | 8 ürün | Ryzen 5 5600 ve RTX 5060; %4,6 aşım: yalnızca uyarı |
+| Oyun paketi | 75.433 TL | 1 ürün, 5,1 sn | RTX 5060 → RX 9060 XT 16GB; 600W güç kaynağı yettiği için değişmedi |
+| Geri Al | 62.788 TL | Yok | İlk sisteme dönüldü |
+| Platform paketi | 72.972 TL | 3 ürün, 6,7 sn | Ryzen 5 7500F, B650M-R anakart ve 16 GB DDR5 birlikte geldi, uyumluluk uyarısı çıkmadı |
+| Depolama paketi | 78.823 TL | 1 ürün, 4,1 sn | 512 GB → 1 TB |
+| İki kez Geri Al | 62.788 TL | Yok | İlk sisteme dönüldü |
+| Tam paket | 81.284 TL | Yok (fiyatlar önbellekten) | Ekran kartı ve SSD tek işlemde değişti |
+| Geri Al | 62.788 TL | Yok | Tek adımda ilk sisteme dönüldü |
+
+Aranan 13 ürünün hepsinin fiyatı arama kaynağıyla doğrulandı. Paketlerin hiçbirinde yapay zekâdan yeni öneri istenmedi. Bütçe aşıldığı için her adımda bütçe uyarısı gösterildi. RX 9060 XT katalogda 36.598 TL iken canlı fiyatı 46.800 TL çıktı: paketler parçayı katalog fiyatına göre seçtiği için gerçek toplam beklenenden yüksek olabilir.
+
 ## Kapsam dışı olanlar
 
-- **Yükseltme paketlerinde gerçek fiyat araması:** Paketler yalnızca sahte sağlayıcı ve katalog fiyatıyla denendi. Yeni parçanın fiyatı, elle denenmiş olan tek parça değiştirmedeki aynı yoldan aranır.
 - **Gerçek Gemini çağrıları:** Otomatik testlerde `GeminiClientAdapter` yalnızca sahte bir SDK nesnesiyle denenir. Adaptörde ya da sistem talimatında bir değişiklik yapılırsa yukarıdaki gibi tek bir gerçek istekle (yaklaşık 4 TL) elle yeniden denenmelidir.
 - **Tarayıcı arayüzü:** `public/script.js` ve `public/edit.js` için otomatik test yoktur; arayüz elle denenmiştir.
 - **Yük ve performans:** Yanıt süresi ve maliyet ölçümleri gerçek isteklerle elle yapılmıştır, otomatik test değildir.
