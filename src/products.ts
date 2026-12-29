@@ -9,19 +9,19 @@ import type { Product } from './types';
 
 export const products: Product[] = [
     // --- İŞLEMCİLER (CPU) - 12 ADET ---
-    { id: 1, category: "CPU", brand: "AMD", model: "Ryzen 5 5600", price: 5957, stock: 15, specs: { socket: "AM4", ram_type: "DDR4", power: "65W" } },
-    { id: 2, category: "CPU", brand: "Intel", model: "Core i5-12400F", price: 6453, stock: 12, specs: { socket: "LGA1700", ram_type: "DDR4", power: "65W" } },
-    { id: 3, category: "CPU", brand: "Intel", model: "Core i5-13400F", price: 11439, stock: 10, specs: { socket: "LGA1700", ram_type: "DDR4/DDR5", power: "65W" } },
-    { id: 4, category: "CPU", brand: "AMD", model: "Ryzen 5 7500F", price: 6479, stock: 18, specs: { socket: "AM5", ram_type: "DDR5", power: "65W" } },
-    { id: 5, category: "CPU", brand: "AMD", model: "Ryzen 7 5700X", price: 8575, stock: 8, specs: { socket: "AM4", ram_type: "DDR4", power: "65W" } },
-    { id: 6, category: "CPU", brand: "Intel", model: "Core i5-14600K", price: 13565, stock: 6, specs: { socket: "LGA1700", ram_type: "DDR5", power: "125W" } },
-    { id: 7, category: "CPU", brand: "AMD", model: "Ryzen 7 7700X", price: 11466, stock: 7, specs: { socket: "AM5", ram_type: "DDR5", power: "105W" } },
-    { id: 8, category: "CPU", brand: "AMD", model: "Ryzen 7 7800X3D", price: 15079, stock: 5, specs: { socket: "AM5", ram_type: "DDR5", power: "120W" } },
-    { id: 9, category: "CPU", brand: "Intel", model: "Core i7-14700K", price: 18300, stock: 4, specs: { socket: "LGA1700", ram_type: "DDR5", power: "125W" } },
-    { id: 10, category: "CPU", brand: "Intel", model: "Core i9-14900K", price: 22999, stock: 3, specs: { socket: "LGA1700", ram_type: "DDR5", power: "125W" } },
+    { id: 1, category: "CPU", brand: "AMD", model: "Ryzen 5 5600", price: 5957, stock: 15, performance_tier: 1, specs: { socket: "AM4", ram_type: "DDR4", power: "65W" } },
+    { id: 2, category: "CPU", brand: "Intel", model: "Core i5-12400F", price: 6453, stock: 12, performance_tier: 1, specs: { socket: "LGA1700", ram_type: "DDR4", power: "65W" } },
+    { id: 3, category: "CPU", brand: "Intel", model: "Core i5-13400F", price: 11439, stock: 10, performance_tier: 2, specs: { socket: "LGA1700", ram_type: "DDR4/DDR5", power: "65W" } },
+    { id: 4, category: "CPU", brand: "AMD", model: "Ryzen 5 7500F", price: 6479, stock: 18, performance_tier: 3, specs: { socket: "AM5", ram_type: "DDR5", power: "65W" } },
+    { id: 5, category: "CPU", brand: "AMD", model: "Ryzen 7 5700X", price: 8575, stock: 8, performance_tier: 2, specs: { socket: "AM4", ram_type: "DDR4", power: "65W" } },
+    { id: 6, category: "CPU", brand: "Intel", model: "Core i5-14600K", price: 13565, stock: 6, performance_tier: 4, specs: { socket: "LGA1700", ram_type: "DDR5", power: "125W" } },
+    { id: 7, category: "CPU", brand: "AMD", model: "Ryzen 7 7700X", price: 11466, stock: 7, performance_tier: 4, specs: { socket: "AM5", ram_type: "DDR5", power: "105W" } },
+    { id: 8, category: "CPU", brand: "AMD", model: "Ryzen 7 7800X3D", price: 15079, stock: 5, performance_tier: 6, specs: { socket: "AM5", ram_type: "DDR5", power: "120W" } },
+    { id: 9, category: "CPU", brand: "Intel", model: "Core i7-14700K", price: 18300, stock: 4, performance_tier: 5, specs: { socket: "LGA1700", ram_type: "DDR5", power: "125W" } },
+    { id: 10, category: "CPU", brand: "Intel", model: "Core i9-14900K", price: 22999, stock: 3, performance_tier: 6, specs: { socket: "LGA1700", ram_type: "DDR5", power: "125W" } },
     // Dahili grafikli işlemciler: düşük bütçede ekran kartı olmadan da görüntü verir
-    { id: 73, category: "CPU", brand: "Intel", model: "Core i5-12400", price: 8092, stock: 15, specs: { socket: "LGA1700", ram_type: "DDR4/DDR5", power: "65W", integrated_graphics: "Intel UHD 730 (ofis, film, hafif oyunlar)" } },
-    { id: 74, category: "CPU", brand: "AMD", model: "Ryzen 5 8600G", price: 9250, stock: 12, specs: { socket: "AM5", ram_type: "DDR5", power: "65W", integrated_graphics: "Radeon 760M (e-spor oyunları 1080p düşük ayarda)" } },
+    { id: 73, category: "CPU", brand: "Intel", model: "Core i5-12400", price: 8092, stock: 15, performance_tier: 1, specs: { socket: "LGA1700", ram_type: "DDR4/DDR5", power: "65W", integrated_graphics: "Intel UHD 730 (ofis, film, hafif oyunlar)" } },
+    { id: 74, category: "CPU", brand: "AMD", model: "Ryzen 5 8600G", price: 9250, stock: 12, performance_tier: 2, specs: { socket: "AM5", ram_type: "DDR5", power: "65W", integrated_graphics: "Radeon 760M (e-spor oyunları 1080p düşük ayarda)" } },
 
     // --- EKRAN KARTLARI (GPU) - 14 ADET ---
     { id: 11, category: "GPU", brand: "AMD", model: "Radeon RX 6600", price: 23349, stock: 14, performance_tier: 2, specs: { vram: "8GB", power_recommendation: "500W" } },

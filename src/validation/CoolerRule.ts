@@ -24,18 +24,22 @@ function coolerTier(cooler: Product): number {
     return 1;
 }
 
+// Yükseltme paketleri de aynı ölçüyü kullanır (PlatformUpgradePlanner)
+export function isCoolerEnough(cooler: Product, cpu: Product): boolean {
+    return coolerTier(cooler) >= requiredTier(cpu);
+}
+
 export class CoolerRule extends CompatibilityRule {
     protected check(build: PCBuild): Violation[] {
         const cpu = build.first('CPU');
         const cooler = build.first('Cooler');
         if (!cpu || !cooler) return [];
 
-        const needed = requiredTier(cpu);
-        if (coolerTier(cooler) >= needed) return [];
+        if (isCoolerEnough(cooler, cpu)) return [];
 
         return [{
             rule: 'CoolerRule',
-            message: `İşlemci (${productLabel(cpu)}) için ${TIER_NAMES[needed]} gerekir, seçilen soğutucu (${productLabel(cooler)}) yetersiz.`
+            message: `İşlemci (${productLabel(cpu)}) için ${TIER_NAMES[requiredTier(cpu)]} gerekir, seçilen soğutucu (${productLabel(cooler)}) yetersiz.`
         }];
     }
 }

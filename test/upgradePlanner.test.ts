@@ -7,6 +7,7 @@ import { EditableBuild } from '../src/editing/EditableBuild';
 import { UpgradePlanner } from '../src/editing/UpgradePlanner';
 import { StorageUpgradePlanner } from '../src/editing/StorageUpgradePlanner';
 import { GamingUpgradePlanner } from '../src/editing/GamingUpgradePlanner';
+import { PlatformUpgradePlanner } from '../src/editing/PlatformUpgradePlanner';
 import { createValidationChain } from '../src/validation/createValidationChain';
 import { byId, byIds, GOOD_SYSTEM_IDS, makeBuild } from './helpers';
 
@@ -132,6 +133,75 @@ test('Oyun paketi: katalogdaki her karttan başlayınca sınıf yükselir ve sis
         assert.ok(next.performance_tier! > gpu.performance_tier, `${gpu.model} → ${next.model}`);
         assert.deepEqual(chain.validate(makeBuild(ids(build)), { budget: null }), [], gpu.model);
     }
+});
+
+// --- Platform ---
+
+test('Platform paketi: işlemci, anakart ve bellek birlikte değişir, birlikte geri alınır', () => {
+    const build = goodBuild(); // Ryzen 5 5600, AM4, DDR4
+    const command = new PlatformUpgradePlanner(catalog).plan(build)!;
+
+    command.execute();
+    // Ryzen 5 7500F + AM5 anakart + 16 GB DDR5; tek kule soğutucu 65W işlemciye yettiği için kalır
+    assert.deepEqual(ids(build), [4, 11, 25, 36, 41, 51, 57, 61]);
+
+    command.undo();
+    assert.deepEqual(ids(build), GOOD_SYSTEM_IDS);
+});
+
+test('Platform paketi: uyumlu anakart ve bellek korunur', () => {
+    const build = new EditableBuild(byIds([4, 25, 36, 61])); // 7500F, AM5, DDR5
+    new PlatformUpgradePlanner(catalog).plan(build)!.execute();
+    assert.deepEqual(ids(build), [7, 25, 36, 61]); // yalnızca işlemci: Ryzen 7 7700X
+});
+
+test('Platform paketi: bellek kapasitesi azalmaz', () => {
+    const build = goodSystemWith(32, 35); // 32 GB DDR4
+    assert.equal(upgraded(new PlatformUpgradePlanner(catalog), build, 'RAM')?.id, 38); // 32 GB DDR5
+});
+
+test('Platform paketi: yetmeyen soğutucu da değişir', () => {
+    // Yalnızca i7-14700K (125W) seçilebilsin; tek kule soğutucu yetmez
+    const onlyI7 = catalog.filter(p => p.category !== 'CPU' || p.id === 9);
+    const build = goodBuild();
+    assert.equal(upgraded(new PlatformUpgradePlanner(onlyI7), build, 'Cooler')?.id, 63);
+});
+
+test('Platform paketi: ekran kartsız sistemde dahili grafik korunur', () => {
+    const planner = new PlatformUpgradePlanner(catalog);
+    const noGpu = new EditableBuild(byIds([73, 26, 36, 61])); // i5-12400, dahili grafikli
+    assert.equal(upgraded(planner, noGpu, 'CPU')?.id, 74);
+    // Daha üst sınıfta dahili grafikli işlemci yok: görüntüsüz bir sistem önerilmez
+    assert.equal(planner.plan(noGpu), null);
+});
+
+test('Platform paketi: işlemci yoksa, en üst işlemcide ve uyumlu anakart satılmıyorsa paket çıkmaz', () => {
+    assert.equal(new PlatformUpgradePlanner(catalog).plan(new EditableBuild([byId(GPU)])), null);
+    assert.equal(new PlatformUpgradePlanner(catalog).plan(new EditableBuild([byId(8)])), null);
+
+    const onlyAm4Boards = catalog.filter(p => p.category !== 'Motherboard' || p.specs.socket === 'AM4');
+    const build = goodSystemWith(1, 5); // Ryzen 7 5700X: AM4'ün en üstü
+    assert.equal(new PlatformUpgradePlanner(onlyAm4Boards).plan(build), null);
+});
+
+test('Platform paketi: her işlemci, anakart ve bellekten başlayınca sonuç uyumlu olur', () => {
+    const chain = createValidationChain();
+    const planner = new PlatformUpgradePlanner(catalog);
+    const of = (category: string) => catalog.filter(p => p.category === category);
+    let planned = 0;
+
+    for (const cpu of of('CPU')) for (const board of of('Motherboard')) for (const ram of of('RAM')) {
+        assert.ok(cpu.performance_tier, `${cpu.model} için performance_tier yazılmalı`);
+        const build = new EditableBuild([cpu, byId(20), board, ram, byId(50), byId(51), byId(57), byId(61)]);
+        const command = planner.plan(build);
+        if (!command) continue;
+
+        command.execute();
+        planned++;
+        assert.ok(build.parts[0]!.performance_tier! > cpu.performance_tier);
+        assert.deepEqual(chain.validate(makeBuild(ids(build)), { budget: null }), [], command.description);
+    }
+    assert.ok(planned > 0);
 });
 
 test('performance_tier yapay zekâya gönderilmez (öneri isteği değişmesin)', () => {
